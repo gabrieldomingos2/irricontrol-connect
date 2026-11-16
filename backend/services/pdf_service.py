@@ -6,8 +6,8 @@ from __future__ import annotations
 import base64
 import binascii
 import logging
-import os
 import re
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
@@ -46,13 +46,26 @@ def _fmt_coord(val: Optional[float], ndigits: int = 5) -> str:
 # PDF report generator
 # ---------------------------------------------------------------------------
 
+class _ReportPDF(FPDF):
+    """FPDF com rodapé automático em TODAS as páginas (antes só a última tinha)."""
+
+    footer_font_family: str = "Helvetica"
+    footer_label: str = ""
+
+    def footer(self) -> None:  # chamado pelo fpdf2 ao fechar cada página
+        self.set_y(-15)
+        self.set_font(self.footer_font_family, style="I", size=8)
+        self.set_text_color(150, 150, 150)
+        self.cell(0, 10, f"{self.footer_label} Irricontrol | {self.page_no()}/{{nb}}", align="C")
+
+
 class PDFReportGenerator:
     """Generates a styled PDF report with robust error handling."""
 
     def __init__(self, lang: str = "pt-br") -> None:
         self.t = i18n_service.get_translator(lang)
         try:
-            self.pdf = FPDF(orientation="P", unit="mm", format="A4")
+            self.pdf = _ReportPDF(orientation="P", unit="mm", format="A4")
             self.font_family: str = "Helvetica"
             self.has_unicode: bool = False
             self.setup_pdf()
@@ -67,7 +80,6 @@ class PDFReportGenerator:
     def setup_pdf(self) -> None:
         self.pdf.set_auto_page_break(auto=True, margin=15)
         self.pdf.alias_nb_pages()
-        self.pdf.add_page()
 
         fonts_dir = getattr(settings, "FONTS_DIR", None)
         fonts_path = Path(str(fonts_dir)) if fonts_dir else Path(__file__).resolve().parent / "fonts"
@@ -89,6 +101,10 @@ class PDFReportGenerator:
             self.font_family = "Helvetica"
             self.has_unicode = False
 
+        self.pdf.footer_font_family = self.font_family
+        self.pdf.footer_label = self.t("ui.labels.powered_by")
+        # A 1ª página só é criada DEPOIS de escolher a fonte (o rodapé usa ela).
+        self.pdf.add_page()
         self._font(size=10)
 
     def _font(self, size: int = 10, style: str = "") -> None:
@@ -137,14 +153,6 @@ class PDFReportGenerator:
 
         self.pdf.ln(25)
         self.pdf.set_text_color(*COLOR_TEXT_DARK)
-
-    def add_footer(self) -> None:
-        self.pdf.set_y(-15)
-        self._font(style="I", size=8)
-        self.pdf.set_text_color(150, 150, 150)
-        self.pdf.set_auto_page_break(False)
-        self.pdf.cell(0, 10, f"{self.t('ui.labels.powered_by')} Irricontrol | {self.pdf.page_no()}/{{nb}}", align="C")
-        self.pdf.set_auto_page_break(True, margin=15)
 
     def add_section_title(self, title: str) -> None:
         self._font(style="B", size=12)
@@ -257,6 +265,7 @@ class PDFReportGenerator:
 
     def _embed_map_from_base64(self, map_image_base64: str) -> None:
         """Decodes a base64 map image, writes it to a temp file, and embeds it in the PDF."""
+        tmp_img_path: Optional[Path] = None
         try:
             header, b64 = (
                 (map_image_base64.split(",", 1) + [""])[:2]
@@ -271,11 +280,14 @@ class PDFReportGenerator:
 
             ext = "png"
             if header.startswith("data:image/"):
-                ext = header.split("/")[1].split(";")[0] or "png"
+                ext = header.split("/")[1].split(";")[0].lower() or "png"
+            if ext not in ("png", "jpeg", "jpg"):
+                raise ValueError(f"Unsupported map image type: {ext}")
 
             tmp_dir = settings.ARQUIVOS_DIR_PATH / "reports" / "_tmp"
             tmp_dir.mkdir(parents=True, exist_ok=True)
-            tmp_img_path = tmp_dir / f"map_{datetime.now().strftime('%Y%m%d_%H%M%S')}.{ext}"
+            # Nome único: dois relatórios no mesmo segundo usavam o MESMO arquivo.
+            tmp_img_path = tmp_dir / f"map_{uuid.uuid4().hex}.{ext}"
 
             with open(tmp_img_path, "wb") as f:
                 f.write(image_data)
@@ -292,14 +304,15 @@ class PDFReportGenerator:
             self.pdf.image(str(tmp_img_path), x=self.pdf.l_margin, y=self.pdf.get_y(), w=usable_w)
             self.pdf.set_y(self.pdf.get_y() + img_h + 3)
 
-            os.remove(tmp_img_path)
-
         except (ValueError, TypeError, binascii.Error) as e:
             logger.error("Failed to decode or embed base64 image: %s", e, exc_info=True)
             raise PDFGenerationError("The provided map image is corrupted or in an invalid format.")
         except Exception as e:
             logger.error("Unexpected failure embedding map image: %s", e, exc_info=True)
             raise PDFGenerationError(f"Unexpected error processing the map image: {e}")
+        finally:
+            if tmp_img_path is not None:
+                tmp_img_path.unlink(missing_ok=True)
 
     # ---------------------------------------------------------------------------
     # Main entry point
@@ -400,13 +413,11 @@ class PDFReportGenerator:
                 self._embed_map_from_base64(map_image_base64)
                 self.pdf.ln(3)
 
-            self.add_footer()
-
             output_dir = settings.ARQUIVOS_DIR_PATH / "reports"
             output_dir.mkdir(parents=True, exist_ok=True)
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            filename_prefix = self.t("kml.filename_prefix")
-            output_path = output_dir / f"{filename_prefix}_report_{timestamp}.pdf"
+            # Nome único em disco (o nome que o usuário baixa é definido no router):
+            # com só data/hora, dois usuários no mesmo segundo trocavam de relatório.
+            output_path = output_dir / f"report_{uuid.uuid4().hex}.pdf"
 
             self.pdf.output(str(output_path))
             logger.info("PDF report generated: %s", output_path)

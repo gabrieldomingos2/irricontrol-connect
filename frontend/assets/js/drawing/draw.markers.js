@@ -112,8 +112,11 @@ function drawAntenaCandidates(candidates) {
       const panel = document.getElementById("painel-repetidora");
       const alturaAntenaInput = document.getElementById("altura-antena-rep");
       const alturaReceiverInput = document.getElementById("altura-receiver-rep");
-      const numberMatch = (candidateData.nome || "").match(/\d+/);
-      const suggestedHeight = numberMatch?.[0] ? parseInt(numberMatch[0], 10) : candidateData.altura == null ? 5 : candidateData.altura;
+      // Altura que o parser leu do nome ("Torre 2 - 15m" -> 15). Antes pegava o
+      // PRIMEIRO número do nome (sugeria 2 m nesse exemplo). Sem altura no
+      // nome, sugere o padrão de 5 m.
+      const parsedHeight = Number(candidateData.altura);
+      const suggestedHeight = Number.isFinite(parsedHeight) && parsedHeight > 0 ? parsedHeight : 5;
 
       alturaAntenaInput.value = suggestedHeight;
       alturaReceiverInput && (alturaReceiverInput.value = 3);

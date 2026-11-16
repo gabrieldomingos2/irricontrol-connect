@@ -103,21 +103,13 @@ async def _save_upload_stream(upload: UploadFile, dst: Path, max_mb: int) -> int
 # ---------------------------------------------------------------------------
 @router.post("/iniciar_job_vazio")
 async def iniciar_job_vazio_endpoint() -> Dict[str, str]:
-    """Cria job vazio com estrutura mínima de diretórios e JSON inicial."""
+    """
+    Devolve um job_id novo. Não cria nada em disco: as pastas do job nascem
+    sozinhas na primeira simulação/exportação. Antes cada abertura do app
+    criava duas pastas e um parsed_data.json que nenhum código lia.
+    """
     job_id = str(uuid.uuid4())
     logger.info("New empty job started with ID: %s", job_id)
-
-    job_input_dir = settings.ARQUIVOS_DIR_PATH / job_id
-    job_images_dir = settings.IMAGENS_DIR_PATH / job_id
-    _ensure_dir(job_input_dir)
-    _ensure_dir(job_images_dir)
-
-    parsed_data_path = job_input_dir / "parsed_data.json"
-    parsed_content_vazio: Dict[str, list[Any]] = {"antenas": [], "pivos": [], "ciclos": [], "bombas": []}
-    with open(parsed_data_path, "w", encoding="utf-8") as f:
-        json.dump(parsed_content_vazio, f, ensure_ascii=False, indent=4)
-
-    logger.info("  -> Estrutura de diretórios para job vazio '%s' criada.", job_id)
     return {"job_id": job_id}
 
 
@@ -149,25 +141,23 @@ async def processar_kmz_endpoint(
     file: UploadFile = File(...), language: str = Form("pt-br")
 ) -> Dict[str, Any]:
     """Processa upload de KMZ/KML, parseia dados e retorna JSON com entidades."""
+    # Valida ANTES de criar qualquer pasta (arquivo recusado deixava pasta órfã).
+    nome_seguro = Path(str(file.filename or "").replace("\\", "/")).name
+    ext = Path(nome_seguro).suffix.lower()
+    if not nome_seguro or ext not in ALLOWED_EXTS:
+        raise HTTPException(status_code=400, detail="Arquivo deve ser .kmz ou .kml")
+
     job_id = str(uuid.uuid4())
     logger.info(
         "New GIS file processing job (%s) started with ID: %s for language: '%s'",
-        file.filename,
+        nome_seguro,
         job_id,
         language,
     )
 
     job_input_dir = settings.ARQUIVOS_DIR_PATH / job_id
-    job_images_dir = settings.IMAGENS_DIR_PATH / job_id
     _ensure_dir(job_input_dir)
-    _ensure_dir(job_images_dir)
-
-    nome_seguro = Path(file.filename).name
     input_file_path = job_input_dir / nome_seguro
-
-    ext = Path(nome_seguro).suffix.lower()
-    if ext not in ALLOWED_EXTS:
-        raise HTTPException(status_code=400, detail="Arquivo deve ser .kmz ou .kml")
 
     ctype = (file.content_type or "").lower()
     if ctype and ctype not in ALLOWED_CTYPES:
@@ -186,12 +176,7 @@ async def processar_kmz_endpoint(
             str(input_file_path), str(job_input_dir), lang=language
         )
 
-        parsed_data_path = job_input_dir / "parsed_data.json"
         parsed_content = {"antenas": antenas, "pivos": pivos, "ciclos": ciclos, "bombas": bombas}
-        with open(parsed_data_path, "w", encoding="utf-8") as f:
-            json.dump(parsed_content, f, ensure_ascii=False, separators=(",", ":"))
-
-        logger.info("  -> Dados parseados salvos para o job em: %s", parsed_data_path)
         return {"job_id": job_id, **parsed_content}
 
     except FileParseError as e:
@@ -223,10 +208,20 @@ def build_kmz_file(payload: ExportPayload) -> tuple[Path, str]:
 
     bounds_principal_data: Optional[Dict[str, Any]] = None
 
-    if payload.antena_principal_data and payload.imagem and payload.bounds_file:
+    # Nomes de arquivo vindos do cliente viram SÓ o nome (sem pasta, sem "?v=").
+    # O mesmo nome limpo é usado na checagem e na montagem do KMZ.
+    imagem_principal = safe_filename(payload.imagem)
+    bounds_principal = safe_filename(payload.bounds_file)
+    repetidoras_data: List[Dict[str, Any]] = []
+    for rep in payload.repetidoras_data:
+        rep_limpa = dict(rep)
+        rep_limpa["imagem"] = safe_filename(rep.get("imagem"))
+        repetidoras_data.append(rep_limpa)
+
+    if payload.antena_principal_data and imagem_principal and bounds_principal:
         logger.info(" -> Antena principal detectada no payload. Verificando arquivos...")
-        caminho_imagem_principal = job_images_dir / safe_filename(payload.imagem)
-        caminho_bounds_principal = job_images_dir / safe_filename(payload.bounds_file)
+        caminho_imagem_principal = job_images_dir / imagem_principal
+        caminho_bounds_principal = job_images_dir / bounds_principal
         if not caminho_imagem_principal.exists() or not caminho_bounds_principal.exists():
             raise HTTPException(status_code=404, detail=f"Arquivos da antena principal não encontrados para o job '{payload.job_id}'.")
 
@@ -241,39 +236,45 @@ def build_kmz_file(payload: ExportPayload) -> tuple[Path, str]:
     nome_documento = _sanitize_document_name(payload.document_name) or t("kml.main_name")
     kml = simplekml.Kml(name=nome_documento)
 
-    caminho_kml_temp = job_input_dir / "estudo_temp.kml"
+    # Sufixo único no disco: duas exportações no mesmo segundo não se atropelam.
+    unico = uuid.uuid4().hex[:8]
+    caminho_kml_temp = job_input_dir / f"estudo_temp_{unico}.kml"
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     filename_prefix = t("kml.filename_prefix")
-    nome_kmz_final = f"{filename_prefix}-{timestamp}.kmz"
-    caminho_kmz_final = job_input_dir / nome_kmz_final
+    nome_kmz_final = f"{filename_prefix}-{timestamp}.kmz"  # nome que o usuário baixa
+    caminho_kmz_final = job_input_dir / f"{filename_prefix}-{timestamp}-{unico}.kmz"
 
     arquivos_de_imagem_para_kmz = kmz_exporter.build_kml_document_and_get_image_list(
         doc=kml.document, lang=payload.language,
         antena_data=payload.antena_principal_data,
         pivos_data=payload.pivos_data, ciclos_data=payload.ciclos_data,
         bombas_data=payload.bombas_data,
-        imagem_principal_nome_relativo=payload.imagem,
+        imagem_principal_nome_relativo=imagem_principal,
         bounds_principal_data=bounds_principal_data,
         generated_images_dir=job_images_dir,
         selected_template=selected_template,
-        repetidoras_selecionadas_data=payload.repetidoras_data,
+        repetidoras_selecionadas_data=repetidoras_data,
     )
 
-    kml.save(str(caminho_kml_temp))
-    logger.info("  -> KML temporário salvo em: %s", caminho_kml_temp)
-
-    logger.info("  -> Criando KMZ final: %s", caminho_kmz_final)
-    with zipfile.ZipFile(str(caminho_kmz_final), "w", zipfile.ZIP_DEFLATED) as kmz_zip:
-        kmz_zip.write(str(caminho_kml_temp), "doc.kml")
-        added_to_zip: set[str] = set()
-        for src_path, dest_name in arquivos_de_imagem_para_kmz:
-            if dest_name not in added_to_zip and Path(src_path).exists():
-                kmz_zip.write(str(src_path), dest_name)
-                added_to_zip.add(dest_name)
-            else:
-                logger.warning("      -> Image '%s' not found or duplicate, not added to KMZ.", src_path)
-
-    caminho_kml_temp.unlink(missing_ok=True)
+    try:
+        kml.save(str(caminho_kml_temp))
+        logger.info("  -> Criando KMZ final: %s", caminho_kmz_final)
+        with zipfile.ZipFile(str(caminho_kmz_final), "w", zipfile.ZIP_DEFLATED) as kmz_zip:
+            kmz_zip.write(str(caminho_kml_temp), "doc.kml")
+            added_to_zip: set[str] = set()
+            for src_path, dest_name in arquivos_de_imagem_para_kmz:
+                if dest_name in added_to_zip:
+                    continue
+                if Path(src_path).exists():
+                    kmz_zip.write(str(src_path), dest_name)
+                    added_to_zip.add(dest_name)
+                else:
+                    logger.warning("      -> Image '%s' not found, not added to KMZ.", src_path)
+    except Exception:
+        caminho_kmz_final.unlink(missing_ok=True)
+        raise
+    finally:
+        caminho_kml_temp.unlink(missing_ok=True)
     return caminho_kmz_final, nome_kmz_final
 
 
@@ -286,6 +287,8 @@ async def exportar_kmz_endpoint(payload: ExportPayload, background_tasks: Backgr
         caminho_kmz_final, nome_kmz_final = await run_in_threadpool(build_kmz_file, payload)
 
         logger.info("  -> Exportação KMZ concluída.")
+        # Apaga o KMZ do disco depois de enviado (antes ficava até a limpeza de 30 dias).
+        background_tasks.add_task(caminho_kmz_final.unlink, missing_ok=True)
 
         return FileResponse(
             str(caminho_kmz_final),

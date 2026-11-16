@@ -10,6 +10,22 @@ from backend.logging_config import set_job_id, clear_job_id, set_user, clear_use
 
 logger = logging.getLogger("irricontrol")
 
+# Rotas "barulhentas": um mapa aberto pede dezenas de tiles e cada um gravava
+# duas linhas no log em disco (85% do arquivo de log era isso). Para elas só
+# erro (status >= 400) é registrado.
+_QUIET_PATH_PARTS = ("/tiles/", "/health")
+
+
+def _is_quiet(path: str) -> bool:
+    return any(part in path for part in _QUIET_PATH_PARTS)
+
+
+def _user_from_scope(scope: Scope) -> str | None:
+    """Usuário gravado pelo require_auth (request.state.user). Só existe DEPOIS que a rota rodou."""
+    state = scope.get("state")
+    user = state.get("user") if isinstance(state, dict) else getattr(state, "user", None)
+    return str(user) if user else None
+
 
 class RequestContextMiddleware:
     """
@@ -42,16 +58,10 @@ class RequestContextMiddleware:
         req_id: str = headers.get("x-request-id") or str(uuid4())
         set_job_id(req_id)
 
-        # Extrai user se existir (depende de autenticação própria do app)
-        user_identifier = getattr(scope.get("state"), "user", None)
-        if user_identifier:
-            set_user(str(user_identifier))
-
         method: str = scope.get("method", "-")
         path: str = scope.get("path", "-")
         status_code: int | None = None
-
-        logger.info("-> %s %s (req_id=%s user=%s)", method, path, req_id, user_identifier or "-")
+        quiet = _is_quiet(path)
 
         async def send_wrapper(message: dict[str, Any]):
             nonlocal status_code
@@ -65,14 +75,20 @@ class RequestContextMiddleware:
 
         try:
             await self.app(scope, receive, send_wrapper)
-            logger.info(
-                "%s %s -> %s (req_id=%s user=%s)",
-                method,
-                path,
-                status_code if status_code is not None else "-",
-                req_id,
-                user_identifier or "-",
-            )
+            # O usuário só é conhecido depois da autenticação da rota (antes
+            # era lido ANTES e o log saía sempre com user=-).
+            user_identifier = _user_from_scope(scope)
+            if user_identifier:
+                set_user(user_identifier)
+            if not quiet or (status_code is not None and status_code >= 400):
+                logger.info(
+                    "%s %s -> %s (req_id=%s user=%s)",
+                    method,
+                    path,
+                    status_code if status_code is not None else "-",
+                    req_id,
+                    user_identifier or "-",
+                )
         except Exception as exc:
             logger.exception(
                 "Unhandled exception on %s %s: %s (req_id=%s user=%s)",
@@ -80,7 +96,7 @@ class RequestContextMiddleware:
                 path,
                 exc,
                 req_id,
-                user_identifier or "-",
+                _user_from_scope(scope) or "-",
             )
             raise
         finally:

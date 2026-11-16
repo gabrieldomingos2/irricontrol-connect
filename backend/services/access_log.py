@@ -7,6 +7,8 @@ from __future__ import annotations
 import ipaddress
 import logging
 import sqlite3
+import threading
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -31,16 +33,35 @@ _GEO_API_URL = "https://ipwho.is/{ip}?fields=success,message,country,region,city
 _GEO_TIMEOUT = 5.0
 
 
+_schema_ready = False
+_schema_lock = threading.Lock()
+
+
 def _connect() -> sqlite3.Connection:
+    """
+    Abre uma conexão. Use sempre `with closing(_connect()) as conn, conn:` —
+    o `with conn` do sqlite3 só faz commit, NÃO fecha (as conexões ficavam
+    abertas até o coletor de lixo passar).
+    """
+    global _schema_ready
     _DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(_DB_PATH)
+    conn.execute("PRAGMA busy_timeout=5000")
+    if _schema_ready:
+        return conn
+    with _schema_lock:
+        _ensure_schema(conn)
+        _schema_ready = True
+    return conn
+
+
+def _ensure_schema(conn: sqlite3.Connection) -> None:
     # WAL permite leitores e escritores concorrentes sem se bloquearem
     # mutuamente, e busy_timeout faz uma escrita concorrente ESPERAR até
     # 5s por um lock livre em vez de falhar na hora com "database is
     # locked" — reduz bem a chance de cair nos except abaixo sob uso
     # simultâneo (mesmo já sendo fail-safe hoje).
     conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA busy_timeout=5000")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS access_log (
@@ -63,7 +84,9 @@ def _connect() -> sqlite3.Connection:
         )
         """
     )
-    return conn
+    # Índice usado pelo rate limit de login (ip + data).
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_access_log_ip_ts ON access_log (ip, ts)")
+    conn.commit()
 
 
 def _is_private_ip(ip: str) -> bool:
@@ -82,7 +105,7 @@ def is_rate_limited(ip: str) -> bool:
     """
     try:
         cutoff = (datetime.now(timezone.utc) - timedelta(minutes=LOGIN_RATE_LIMIT_WINDOW_MINUTES)).isoformat()
-        with _connect() as conn:
+        with closing(_connect()) as conn, conn:
             row = conn.execute(
                 "SELECT COUNT(*) c FROM access_log WHERE ip = ? AND success = 0 AND ts > ?",
                 (ip, cutoff),
@@ -97,7 +120,7 @@ def record_login(ip: str, user_agent: str, username: str, success: bool) -> None
     """Grava uma tentativa de login. Nunca propaga erro (não pode travar o login)."""
     try:
         ts = datetime.now(timezone.utc).isoformat()
-        with _connect() as conn:
+        with closing(_connect()) as conn, conn:
             conn.execute(
                 "INSERT INTO access_log (ts, ip, user_agent, username, success) VALUES (?, ?, ?, ?, ?)",
                 (ts, ip, (user_agent or "")[:300], (username or "")[:100], 1 if success else 0),
@@ -113,14 +136,14 @@ async def ensure_ip_location(ip: str) -> None:
     """
     try:
         if _is_private_ip(ip):
-            with _connect() as conn:
+            with closing(_connect()) as conn, conn:
                 conn.execute(
                     "INSERT OR REPLACE INTO ip_locations (ip, location, isp, updated_ts) VALUES (?, ?, ?, ?)",
                     (ip, "Rede local", "-", datetime.now(timezone.utc).isoformat()),
                 )
             return
 
-        with _connect() as conn:
+        with closing(_connect()) as conn, conn:
             row = conn.execute("SELECT 1 FROM ip_locations WHERE ip = ?", (ip,)).fetchone()
         if row:
             return  # já cacheado
@@ -135,7 +158,7 @@ async def ensure_ip_location(ip: str) -> None:
         parts = [p for p in (data.get("city"), data.get("region"), data.get("country")) if p]
         location = ", ".join(parts) or "Desconhecido"
         isp = (data.get("connection") or {}).get("isp") or "-"
-        with _connect() as conn:
+        with closing(_connect()) as conn, conn:
             conn.execute(
                 "INSERT OR REPLACE INTO ip_locations (ip, location, isp, updated_ts) VALUES (?, ?, ?, ?)",
                 (ip, location, isp, datetime.now(timezone.utc).isoformat()),
@@ -146,7 +169,7 @@ async def ensure_ip_location(ip: str) -> None:
 
 def get_stats(recent_limit: int = 50) -> Dict[str, Any]:
     """Retorna o resumo de acessos: totais, por dia, por IP e os últimos logins."""
-    with _connect() as conn:
+    with closing(_connect()) as conn, conn:
         conn.row_factory = sqlite3.Row
 
         total_ok = conn.execute("SELECT COUNT(*) c FROM access_log WHERE success = 1").fetchone()["c"]

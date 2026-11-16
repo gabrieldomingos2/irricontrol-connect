@@ -1,7 +1,7 @@
 // Bundle único (gerado por npm run build:js) com core.state.js, core.modes.js,
 // feature.los.js, feature.pivots.js, feature.repeaters.js e feature.project-tree.js, nessa ordem -
 // so carregado apos o login para nao pesar a tela inicial de quem nao logou.
-const MAIN_MODULE_SCRIPTS = ["dist/main-modules.bundle.js?v=32"];
+const MAIN_MODULE_SCRIPTS = ["dist/main-modules.bundle.js?v=33"];
 
 function loadMainScript(src) {
   return new Promise((resolve, reject) => {
@@ -37,9 +37,22 @@ document.addEventListener("DOMContentLoaded", async () => {
 window.addEventListener("auth:login", async () => {
   await onMainModulesReady();
   await initApp();
-}, { once: true });
+});
 
-async function initApp() {
+// O app só pode ser montado UMA vez. Sem essa trava, quem dava F5 (já logado)
+// e depois saía/entrava de novo rodava o initApp pela 2ª vez: o mapa era
+// recriado, o estudo em andamento era apagado e todos os botões passavam a
+// disparar duas vezes (liga/desliga no mesmo clique = "botão morto").
+let appInitPromise = null;
+
+function initApp() {
+  return appInitPromise || (appInitPromise = initAppOnce().catch((err) => {
+    appInitPromise = null; // falhou no meio: deixa tentar de novo no próximo login
+    throw err;
+  }));
+}
+
+async function initAppOnce() {
   const lang = localStorage.getItem("preferredLanguage") || "pt-br";
   await setLanguage(lang);
   initMap();
@@ -123,6 +136,13 @@ async function startNewSession() {
 }
 
 function setupMainActionListeners() {
+  // Os eventos do MAPA são ligados sempre (initMap cria um mapa novo a cada
+  // chamada); os dos BOTÕES só uma vez, senão cada clique dispararia em dobro.
+  map?.on("click", handleMapClick);
+  map?.on("contextmenu", handleCancelDraw);
+  if (document.body.dataset.mainActionsBound === "1") return;
+  document.body.dataset.mainActionsBound = "1";
+
   document.getElementById("arquivo")?.addEventListener("change", handleKmzFileSelect);
   document.getElementById("resetar-btn")?.addEventListener("click", () => handleResetClick(true));
   document.getElementById("exportar-btn")?.addEventListener("click", handleExportClick);
@@ -144,8 +164,6 @@ function setupMainActionListeners() {
   document.getElementById("btn-mover-pivo-sem-circulo")?.addEventListener("click", toggleModoMoverPivoSemCirculo);
   document.getElementById("btn-toggle-delete-pivo")?.addEventListener("click", toggleModoExcluirPivo);
   document.getElementById("btn-screenshot-mode")?.addEventListener("click", toggleScreenshotMode);
-  map?.on("click", handleMapClick);
-  map?.on("contextmenu", handleCancelDraw);
   document.addEventListener("keydown", handleGlobalKeys);
   document.getElementById("btn-draw-pivot")?.addEventListener("click", toggleModoDesenhoPivo);
   document.getElementById("btn-draw-pivot-setorial")?.addEventListener("click", toggleModoDesenhoPivoSetorial);
@@ -313,6 +331,8 @@ async function handleExportPdfReportClick() {
 
     const repetidorasDataKmz = visibleReps.filter((rep) => rep.imagem_filename).map((rep) => ({
       imagem: rep.imagem_filename,
+      lat: rep.lat,
+      lon: rep.lon,
       altura: rep.altura,
       sobre_pivo: rep.sobre_pivo,
       nome: rep.is_from_kmz || rep.nome_manual ? rep.nome : null,
@@ -489,6 +509,8 @@ async function handleExportClick() {
       const visibilityBtn = document.querySelector(`#rep-item-${rep.id} button[data-visible]`);
       (!visibilityBtn || visibilityBtn.getAttribute("data-visible") === "true") && rep.imagem_filename && repetidorasDataKmz.push({
         imagem: rep.imagem_filename,
+        lat: rep.lat,
+        lon: rep.lon,
         altura: rep.altura,
         sobre_pivo: rep.sobre_pivo,
         nome: rep.is_from_kmz || rep.nome_manual ? rep.nome : null,

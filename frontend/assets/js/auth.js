@@ -230,11 +230,13 @@
   let pixelRatio = 1;
   let particles = [];
 
+  // 300 no desktop (era 600): o custo das linhas cresce com o quadrado, então
+  // metade das partículas = ~4x menos contas por quadro, com o mesmo visual.
   // Menos partículas em telas pequenas: além de "poluir" menos a tela de
   // login no mobile, evita pesar a animação (as linhas de conexão entre
   // partículas são O(n²) por frame — 600 partículas já é bem mais custoso
   // num celular do que num desktop).
-  const PARTICLE_COUNT = window.innerWidth <= 768 ? 180 : 600;
+  const PARTICLE_COUNT = window.innerWidth <= 768 ? 120 : 300;
   const CLUSTER_COUNT = 8;
   const CLUSTER_SPREAD = 0.18;
   const mousePos = { x: -9999, y: -9999 };
@@ -300,6 +302,11 @@
 
   function animateParticles() {
     if (!particlesCtx) return;
+    // Aba em segundo plano: não gasta CPU desenhando o que ninguém vê.
+    if (document.hidden) {
+      particlesRAF = requestAnimationFrame(animateParticles);
+      return;
+    }
     particlesCtx.clearRect(0, 0, canvasWidth, canvasHeight);
 
     const repelRadius = MOUSE_REPEL_RADIUS * pixelRatio;

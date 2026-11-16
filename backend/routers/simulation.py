@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import List, Dict, Optional, Tuple, Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend.config import settings
 from backend.services import cloudrf_service, analysis_service
@@ -46,12 +46,17 @@ class BombaData(BaseModel):
     fora: Optional[bool] = None
 
 
+# Alturas aceitam decimal (12,5 m) nas DUAS simulações. Antes a principal
+# recusava decimal (erro 422) e a manual cortava 12,5 para 12 sem avisar.
+ALTURA_MAX_M = 300
+
+
 class AntenaSimPayload(BaseModel):
     job_id: str
-    lat: float
-    lon: float
-    altura: int
-    altura_receiver: Optional[int] = 3
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    altura: float = Field(gt=0, le=ALTURA_MAX_M)
+    altura_receiver: Optional[float] = Field(default=3, gt=0, le=ALTURA_MAX_M)
     nome: Optional[str] = "Antena Principal"
     template: str
     pivos_atuais: List[PivoData]
@@ -60,10 +65,10 @@ class AntenaSimPayload(BaseModel):
 
 class ManualSimPayload(BaseModel):
     job_id: str
-    lat: float
-    lon: float
-    altura: float
-    altura_receiver: float
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    altura: float = Field(gt=0, le=ALTURA_MAX_M)
+    altura_receiver: float = Field(gt=0, le=ALTURA_MAX_M)
     template: str
     pivos_atuais: List[PivoData]
 
@@ -113,6 +118,32 @@ def _get_image_filepath_for_analysis(image_filename: str, job_id: str) -> Path:
     """Normalizes the filename and resolves it within the job folder. Prevents path traversal."""
     filename_only = Path(image_filename.split("?", 1)[0]).name
     return settings.IMAGENS_DIR_PATH / job_id / filename_only
+
+
+def _resolve_overlay_path(image_filename: str, job_id: str) -> Optional[Path]:
+    """
+    Caminho da imagem de cobertura no servidor, ou None se ela não existe mais.
+    A pasta do job pode ter sumido (servidor reiniciou / limpeza), mas o cache
+    canônico da CloudRF guarda a mesma imagem: nesse caso ela é restaurada.
+    """
+    path = _get_image_filepath_for_analysis(image_filename, job_id)
+    if path.is_file():
+        return path
+    cache_path = settings.SIMULATIONS_CACHE_PATH / path.name
+    if cache_path.is_file():
+        try:
+            _copy_cached_with_json(cache_path, path)
+            logger.info("Image '%s' restored from simulation cache.", path.name)
+            return path
+        except OSError as copy_err:
+            logger.warning("Could not restore '%s' from cache: %s", cache_path, copy_err)
+            return cache_path
+    return None
+
+
+def _template_unlock_requested(request: Request) -> bool:
+    """O front manda X-Template-Unlock: 1 quando o modo Shift+A está ligado."""
+    return request.headers.get("x-template-unlock") == "1"
 
 
 def _build_served_url(job_id: str, filename: str) -> str:
@@ -192,7 +223,7 @@ async def generate_pivot_in_circle_endpoint(payload: GeneratePivotPayload):
 async def run_main_simulation_endpoint(payload: AntenaSimPayload, request: Request):
     try:
         ensure_valid_job_id(payload.job_id)
-        _validate_template_id_with_override(payload.template, allow_disabled=True)
+        _validate_template_id_with_override(payload.template, allow_disabled=_template_unlock_requested(request))
         logger.info("Starting main simulation for session: %s", payload.job_id)
 
         sim_result = await cloudrf_service.run_cloudrf_simulation(
@@ -250,14 +281,14 @@ async def run_main_simulation_endpoint(payload: AntenaSimPayload, request: Reque
 async def run_manual_simulation_endpoint(payload: ManualSimPayload, request: Request):
     try:
         ensure_valid_job_id(payload.job_id)
-        _validate_template_id_with_override(payload.template, allow_disabled=True)
+        _validate_template_id_with_override(payload.template, allow_disabled=_template_unlock_requested(request))
         logger.info("Starting manual simulation for session: %s", payload.job_id)
 
         sim_result = await cloudrf_service.run_cloudrf_simulation(
             lat=payload.lat,
             lon=payload.lon,
-            altura=int(payload.altura),
-            altura_receiver=int(payload.altura_receiver),
+            altura=payload.altura,
+            altura_receiver=payload.altura_receiver,
             template_id=payload.template,
             is_repeater=True,
         )
@@ -303,19 +334,8 @@ async def reevaluate_pivots_endpoint(payload: ReavaliarPayload):
         overlays_para_analise = []
         overlays_faltando: List[str] = []
         for o_data in payload.overlays or []:
-            imagem_path_servidor = _get_image_filepath_for_analysis(o_data.imagem, payload.job_id)
-            if not imagem_path_servidor.is_file():
-                # A pasta do job pode ter sumido (servidor reiniciou / limpeza)
-                # mas o cache canônico da CloudRF guarda a mesma imagem.
-                cache_path = settings.SIMULATIONS_CACHE_PATH / imagem_path_servidor.name
-                if cache_path.is_file():
-                    try:
-                        _copy_cached_with_json(cache_path, imagem_path_servidor)
-                        logger.info("Image '%s' restored from simulation cache.", imagem_path_servidor.name)
-                    except OSError as copy_err:
-                        logger.warning("Could not restore '%s' from cache: %s", cache_path, copy_err)
-                        imagem_path_servidor = cache_path
-            if not imagem_path_servidor.is_file():
+            imagem_path_servidor = _resolve_overlay_path(o_data.imagem, payload.job_id)
+            if imagem_path_servidor is None:
                 logger.warning("Image file '%s' not found (session %s). Skipping.", o_data.imagem, payload.job_id)
                 overlays_faltando.append(o_data.id or o_data.imagem)
                 continue
@@ -335,18 +355,14 @@ async def reevaluate_pivots_endpoint(payload: ReavaliarPayload):
                 bomba["fora"] = True
             return {"pivos": pivos_atualizados, "bombas": bombas_atualizadas, "missing_overlays": overlays_faltando}
 
-        tasks, signal_sources = [], payload.signal_sources or []
-        if pivos_atualizados:
-            tasks.append(analysis_service.verificar_cobertura_pivos(pivos_atualizados, overlays_para_analise, signal_sources))
-        if bombas_atualizadas:
-            tasks.append(analysis_service.verificar_cobertura_bombas(bombas_atualizadas, overlays_para_analise, signal_sources))
-
-        if tasks:
-            results = await asyncio.gather(*tasks)
-            if pivos_atualizados:
-                pivos_atualizados = results[0]
-            if bombas_atualizadas and len(results) > 1:
-                bombas_atualizadas = results[1]
+        # As duas listas sempre na mesma ordem (lista vazia volta vazia). Antes,
+        # sem pivôs, o resultado das bombas era descartado — o front precisava
+        # mandar uma bomba disfarçada de pivô pra contornar.
+        signal_sources = payload.signal_sources or []
+        pivos_atualizados, bombas_atualizadas = await asyncio.gather(
+            analysis_service.verificar_cobertura_pivos(pivos_atualizados, overlays_para_analise, signal_sources),
+            analysis_service.verificar_cobertura_bombas(bombas_atualizadas, overlays_para_analise, signal_sources),
+        )
 
         logger.info("Coverage reevaluation completed for session %s.", payload.job_id)
         # missing_overlays: estudos que estão no mapa mas cuja imagem não existe
@@ -390,15 +406,11 @@ async def find_repeater_sites_endpoint(payload: FindRepeaterSitesPayload):
             payload.target_pivot_nome, payload.job_id,
         )
 
-        active_overlays_for_analysis = [
-            {
-                "id": ov.id,
-                "imagem_path": _get_image_filepath_for_analysis(ov.imagem, payload.job_id),
-                "bounds": ov.bounds,
-            }
-            for ov in payload.active_overlays
-            if _get_image_filepath_for_analysis(ov.imagem, payload.job_id).is_file()
-        ]
+        active_overlays_for_analysis = []
+        for ov in payload.active_overlays:
+            ov_path = _resolve_overlay_path(ov.imagem, payload.job_id)
+            if ov_path is not None:
+                active_overlays_for_analysis.append({"id": ov.id, "imagem_path": ov_path, "bounds": ov.bounds})
         if not active_overlays_for_analysis:
             return {"candidate_sites": []}
 

@@ -22,7 +22,21 @@ from backend.services.i18n_service import i18n_service
 
 logger = logging.getLogger("irricontrol")
 
-KML_NAMESPACE = {"kml": "http://www.opengis.net/kml/2.2"}
+# Os Placemarks são lidos SEM depender do namespace: KMLs antigos usam
+# "http://earth.google.com/kml/2.x" (ou nenhum) e antes voltavam vazios.
+# _strip_namespaces() remove o namespace de todas as tags logo após o parse.
+KML_NAMESPACE: Dict[str, str] = {}
+
+# Palavras que, sozinhas, já dizem que o ponto é uma antena/torre. As demais
+# palavras de ANTENA ("central", "base", "sede", "caixa"...) são ambíguas e
+# só valem quando o nome NÃO é de pivô nem de bomba ("Pivô Central 3",
+# "Bomba da Sede" e "Poço Base 2" viravam antena).
+STRONG_ANTENNA_KEYWORDS: frozenset = frozenset({
+    "antena", "torre", "repetidora",
+    "antenna", "tower", "repeater",
+    "antenne", "turm", "funkmast",
+    "антенна", "башня", "репитер",
+})
 
 # ---------------------------------------------------------------------------
 # Keywords e constantes
@@ -36,7 +50,7 @@ CIRCLE_MIN_VERTICES: int = 15
 CORNER_ANGLE_THRESHOLD: float = 30.0
 # Max allowed sharp corners: circle=0, sector=1-3, rectangle=4, polygon=many.
 CIRCLE_MAX_SHARP_CORNERS: int = 3
-HEIGHT_REGEX = re.compile(r"[\s-]*(\d+)\s*(m|metros)\s*$", re.IGNORECASE)
+HEIGHT_REGEX = re.compile(r"[\s-]*(\d+)\s*(m|metros|м)\s*$", re.IGNORECASE)
 # KML de fazenda real fica na casa de poucos MB; 200MB já é folga de sobra.
 MAX_KML_UNCOMPRESSED_BYTES: int = 200 * 1024 * 1024
 
@@ -81,7 +95,9 @@ def normalizar_nome(nome: str) -> str:
     if not nome:
         return ""
     nome_lower = nome.lower()
-    nome_sem_especiais = re.sub(r"[^a-z0-9\sÀ-ÖØ-öø-ÿ]", "", nome_lower)
+    # \w cobre letras de qualquer alfabeto (antes o cirílico era apagado e
+    # nenhuma palavra-chave em russo funcionava).
+    nome_sem_especiais = re.sub(r"[^\w\s]|_", "", nome_lower)
     return re.sub(r"\s+", " ", nome_sem_especiais).strip()
 
 
@@ -195,6 +211,45 @@ def _eh_forma_circular(coords_list: List[List[float]]) -> bool:
         return False
 
 
+def _count_sharp_corners(coords_list: List[List[float]]) -> int:
+    """Conta as "quinas" (mudança de direção > CORNER_ANGLE_THRESHOLD) do contorno."""
+    sharp = 0
+    n = len(coords_list)
+    for i in range(1, n - 1):
+        p0, p1, p2 = coords_list[i - 1], coords_list[i], coords_list[i + 1]
+        v1 = (p1[0] - p0[0], p1[1] - p0[1])
+        v2 = (p2[0] - p1[0], p2[1] - p1[1])
+        mag1 = math.hypot(v1[0], v1[1])
+        mag2 = math.hypot(v2[0], v2[1])
+        if mag1 < 1e-10 or mag2 < 1e-10:
+            continue
+        cos_a = (v1[0] * v2[0] + v1[1] * v2[1]) / (mag1 * mag2)
+        if math.degrees(math.acos(max(-1.0, min(1.0, cos_a)))) > CORNER_ANGLE_THRESHOLD:
+            sharp += 1
+    return sharp
+
+
+def _tornar_nomes_unicos(pivos: List["PivoData"]) -> None:
+    """
+    Garante que não existam dois pivôs com o mesmo nome ("Pivô 3A" e "Pivô 3B"
+    viravam dois "Pivô 3"). O front usa o nome como chave: com nomes repetidos
+    um pivô recebia o status do outro e excluir um apagava todos.
+    O primeiro mantém o nome; os seguintes ganham " (2)", " (3)"...
+    """
+    usados: set[str] = set()
+    for pivo in pivos:
+        base = pivo["nome"]
+        nome = base
+        contador = 2
+        while normalizar_nome(nome) in usados:
+            nome = f"{base} ({contador})"
+            contador += 1
+        if nome != base:
+            logger.info("  -> Nome de pivô repetido: '%s' renomeado para '%s'.", base, nome)
+            pivo["nome"] = nome
+        usados.add(normalizar_nome(nome))
+
+
 def gerar_nome_pivo_sequencial_unico(
     lista_de_nomes_existentes_normalizados: set[str], nome_base: str
 ) -> str:
@@ -274,12 +329,20 @@ def _consolidate_pivos(
         if ponta1 and ponta2:
             centro_lat, centro_lon = calcular_meio_reta(ponta1, ponta2)
         elif len(coordenadas_ciclo) >= 2:
-            try:
-                centro_lat, centro_lon, _, _ = ponto_central_da_reta_maior(coordenadas_ciclo)
-            except (FileParseError, Exception):  # Captura o erro específico e outros genéricos
-                if coordenadas_ciclo:
-                    centro_lat = mean([c[0] for c in coordenadas_ciclo])
-                    centro_lon = mean([c[1] for c in coordenadas_ciclo])
+            # Setor / pac-man (contorno com quinas): o pivô fica no centro do
+            # ARCO. O "meio da maior reta" só serve pra círculo completo — num
+            # setor de 90° ele caía a ~0,7 raio do centro verdadeiro.
+            if _count_sharp_corners(coordenadas_ciclo) > 0:
+                centro_arco = _estimate_arc_center(coordenadas_ciclo)
+                if centro_arco is not None:
+                    centro_lat, centro_lon = centro_arco
+            if centro_lat is None or centro_lon is None:
+                try:
+                    centro_lat, centro_lon, _, _ = ponto_central_da_reta_maior(coordenadas_ciclo)
+                except Exception:
+                    if coordenadas_ciclo:
+                        centro_lat = mean([c[0] for c in coordenadas_ciclo])
+                        centro_lon = mean([c[1] for c in coordenadas_ciclo])
 
         if centro_lat is not None and centro_lon is not None:
             nome_pivo_gerado = gerar_nome_pivo_sequencial_unico(
@@ -330,6 +393,28 @@ def _estimate_arc_center(coords_list: List[List[float]]) -> Optional[Tuple[float
                 corner_indices.add(k)
 
     arc_indices = [i for i in range(n) if i not in corner_indices]
+
+    # Ajuste de círculo por mínimos quadrados em coordenadas "métricas"
+    # (longitude multiplicada por cos(lat)). Em graus puros o círculo é uma
+    # elipse e o centro de 3 pontos saía dezenas de metros fora.
+    if len(arc_indices) >= 3:
+        try:
+            lat0 = sum(coords_list[i][0] for i in arc_indices) / len(arc_indices)
+            lon0 = sum(coords_list[i][1] for i in arc_indices) / len(arc_indices)
+            k = math.cos(math.radians(lat0)) or 1.0
+            xs = np.array([(coords_list[i][1] - lon0) * k for i in arc_indices], dtype=float)
+            ys = np.array([coords_list[i][0] - lat0 for i in arc_indices], dtype=float)
+            a_mat = np.column_stack([2 * xs, 2 * ys, np.ones_like(xs)])
+            b_vec = xs ** 2 + ys ** 2
+            sol, _, rank, _ = np.linalg.lstsq(a_mat, b_vec, rcond=None)
+            if rank == 3 and np.all(np.isfinite(sol)):
+                cx, cy = float(sol[0]), float(sol[1])
+                raio = math.sqrt(max(sol[2] + cx * cx + cy * cy, 0.0))
+                # Pontos quase em linha reta dão um círculo gigante: descarta.
+                if raio > 0 and math.hypot(cx, cy) < 5 * max(np.ptp(xs), np.ptp(ys), 1e-12):
+                    return (lat0 + cy, lon0 + cx / k)
+        except Exception:
+            pass
 
     def _circumcenter(
         pa: List[float], pb: List[float], pc: List[float]
@@ -522,6 +607,10 @@ def _reconstruct_wedge_pivots(
             continue
 
         merged_coords = [[lat, lon] for lon, lat in merged.exterior.coords]
+        # A união precisa PARECER um pivô (círculo/setor). Sem isso, dois
+        # talhões retangulares vizinhos viravam um "pivô" fantasma.
+        if not _eh_forma_circular(merged_coords):
+            continue
         reconstructed.append({
             "nome_original_circulo": f"Pivo reconstruido {group_idx + 1}",
             "coordenadas": merged_coords,
@@ -551,19 +640,26 @@ def _extract_kml_from_zip(caminho_kmz: Path, pasta_extracao: Path) -> Path:
         raise FileParseError(f"Arquivo KMZ '{caminho_kmz.name}' inválido ou corrompido.")
 
 
+def _strip_namespaces(root: ET.Element) -> None:
+    """Remove o namespace XML de todas as tags (ex.: '{http://...}Placemark' -> 'Placemark')."""
+    for el in root.iter():
+        if isinstance(el.tag, str) and "}" in el.tag:
+            el.tag = el.tag.split("}", 1)[1]
+
+
 def _parse_placemark_data(placemark_node: ET.Element) -> Optional[Dict[str, Union[str, List[List[float]]]]]:
     """
     Extrai nome, tipo de geometria e coordenadas de um Placemark.
     """
-    nome_tag = placemark_node.find("kml:name", KML_NAMESPACE)
+    nome_tag = placemark_node.find("name")
     nome_original = nome_tag.text.strip() if nome_tag is not None and nome_tag.text else ""
     data: Dict[str, Union[str, List[List[float]]]] = {"nome_original": nome_original}
     geometry_type: Optional[str] = None
     coords_text: Optional[str] = None
 
-    point = placemark_node.find(".//kml:Point/kml:coordinates", KML_NAMESPACE)
-    linestring = placemark_node.find(".//kml:LineString/kml:coordinates", KML_NAMESPACE)
-    polygon = placemark_node.find(".//kml:Polygon/kml:outerBoundaryIs/kml:LinearRing/kml:coordinates", KML_NAMESPACE)
+    point = placemark_node.find(".//Point/coordinates")
+    linestring = placemark_node.find(".//LineString/coordinates")
+    polygon = placemark_node.find(".//Polygon/outerBoundaryIs/LinearRing/coordinates")
 
     if point is not None and point.text:
         coords_text, geometry_type = point.text.strip(), "Point"
@@ -621,13 +717,19 @@ def parse_gis_file(
     caminho_kml_a_ser_lido: Optional[Path] = None
     kml_extraido_path_temp: Optional[Path] = None
 
-    antena_kws = settings.ENTITY_KEYWORDS["ANTENA"]
-    pivo_kws = settings.ENTITY_KEYWORDS["PIVO"]
-    bomba_kws = settings.ENTITY_KEYWORDS["BOMBA"]
+    # As palavras-chave passam pela MESMA normalização dos nomes (sem isso
+    # "caixa d'água" nunca batia, porque o apóstrofo some do nome).
+    def _kws(entity: str) -> List[str]:
+        return sorted({normalizar_nome(k) for k in settings.ENTITY_KEYWORDS[entity]} - {""})
 
-    logger.info("Usando keywords para Antenas: %s", antena_kws)
-    logger.info("Usando keywords para Pivôs: %s", pivo_kws)
-    logger.info("Usando keywords para Bombas: %s", bomba_kws)
+    antena_kws = _kws("ANTENA")
+    pivo_kws = _kws("PIVO")
+    bomba_kws = _kws("BOMBA")
+    antena_fortes = [k for k in antena_kws if k in STRONG_ANTENNA_KEYWORDS]
+
+    logger.debug("Usando keywords para Antenas: %s", antena_kws)
+    logger.debug("Usando keywords para Pivôs: %s", pivo_kws)
+    logger.debug("Usando keywords para Bombas: %s", bomba_kws)
 
     try:
         if caminho_gis.suffix.lower() == ".kmz":
@@ -646,8 +748,9 @@ def parse_gis_file(
             raise FileParseError(f"Arquivo KML mal formatado ou corrompido: {e}")
 
         root = tree.getroot()
+        _strip_namespaces(root)
 
-        pivot_num_regex = re.compile(r"(?:piv(?:o|ô|ot)?)\s*(\d+)", re.IGNORECASE)
+        pivot_num_regex = re.compile(r"(?:piv(?:o|ô|ot)?|пивот)\s*(\d+)", re.IGNORECASE)
         # Some farms export pivot points as "PC01", "PC 04" (Ponto de Controle /
         # Pivô Central) instead of "Pivô N". Recognized as a pivot fallback so
         # the original field numbering survives instead of being dropped and
@@ -655,7 +758,7 @@ def parse_gis_file(
         pivot_pc_regex = re.compile(r"^pc\s*(\d+)$", re.IGNORECASE)
         bomba_name_regex = re.compile(r"^(casa\s+de\s+bomba|pump\s+house|bomba\s*\d*)$", re.IGNORECASE)
 
-        for placemark_node in root.findall(".//kml:Placemark", KML_NAMESPACE):
+        for placemark_node in root.iter("Placemark"):
             parsed_data = _parse_placemark_data(placemark_node)
             if not parsed_data:
                 continue
@@ -678,17 +781,23 @@ def parse_gis_file(
 
             if geo_type == "Point" and coords:
                 lat, lon = coords[0][0], coords[0][1]
-                if any(kw in nome_norm for kw in antena_kws):
+                eh_pivo = bool(
+                    any(kw in nome_norm for kw in pivo_kws)
+                    or pivot_num_regex.search(nome_original)
+                    or pivot_pc_regex.match(nome_original.strip())
+                )
+                eh_bomba = bool(any(kw in nome_norm for kw in bomba_kws) or bomba_name_regex.search(nome_original))
+                antena_forte = any(kw in nome_norm for kw in antena_fortes)
+                antena_fraca = any(kw in nome_norm for kw in antena_kws)
+
+                # Ordem: palavra forte de antena > pivô > bomba > palavra fraca de antena.
+                if antena_forte or (antena_fraca and not eh_pivo and not eh_bomba):
                     antenas_list.append({
                         "lat": lat, "lon": lon, "altura": altura,
                         "had_height_in_kmz": had_height, "altura_receiver": DEFAULT_RECEIVER_HEIGHT,
                         "nome": nome_original,
                     })
-                elif (
-                    any(kw in nome_norm for kw in pivo_kws)
-                    or pivot_num_regex.search(nome_original)
-                    or pivot_pc_regex.match(nome_original.strip())
-                ):
+                elif eh_pivo:
                     final_pivo_name = nome_original
                     match_pivot_num = pivot_num_regex.search(nome_original) or pivot_pc_regex.match(
                         nome_original.strip()
@@ -700,7 +809,7 @@ def parse_gis_file(
                         "nome": final_pivo_name, "lat": lat, "lon": lon,
                         "type": "pivo", "tipo": None, "coordenadas": None,
                     })
-                elif any(kw in nome_norm for kw in bomba_kws) or bomba_name_regex.search(nome_original):
+                elif eh_bomba:
                     final_bomba_name = t("entity_names.irripump")
                     bombas_list.append({"nome": final_bomba_name, "lat": lat, "lon": lon, "type": "bomba"})
                 elif any(kw in nome_norm for kw in PONTA_RETA_KEYWORDS):
@@ -740,6 +849,8 @@ def parse_gis_file(
         # Fluxo normal (KMZ simples)
         # ------------------------------
         ciclos_list = _deduplicate_concentric_shapes(ciclos_list)
+
+        _tornar_nomes_unicos(pivos_de_pontos_list)
 
         nome_base_pivo_traduzido = t("entity_names.pivot")
         pivos_finais_list = _consolidate_pivos(

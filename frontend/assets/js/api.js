@@ -30,8 +30,28 @@ function buildUrl(path) {
   return `${backend}${prefix}${normalizedPath}`;
 }
 
+// Erros de validação do backend (HTTP 422) chegam como uma LISTA de objetos
+// ({ loc, msg }). Antes isso virava "Erro 422: [object Object]" na tela.
+function formatErrorDetail(detail) {
+  if (detail == null) return "";
+  if (typeof detail == "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail.map((item) => {
+      if (item == null) return "";
+      if (typeof item == "string") return item;
+      const field = Array.isArray(item.loc) ? item.loc.filter((part) => part !== "body").join(".") : "";
+      const message = item.msg || item.message || JSON.stringify(item);
+      return field ? `${field}: ${message}` : message;
+    }).filter(Boolean).join("; ");
+  }
+  if (typeof detail == "object") return detail.msg || detail.message || JSON.stringify(detail);
+  return String(detail);
+}
+
 function pickErrorMessage(errorBody, fallback) {
-  return !errorBody || typeof errorBody != "object" ? fallback : errorBody.detail || errorBody.message || errorBody.error || errorBody.errors || errorBody.title || fallback;
+  if (!errorBody || typeof errorBody != "object") return fallback;
+  const raw = errorBody.detail || errorBody.message || errorBody.error || errorBody.errors || errorBody.title;
+  return formatErrorDetail(raw) || fallback;
 }
 
 function parseFilenameFromContentDisposition(header, fallback) {
@@ -243,37 +263,6 @@ async function findHighPointsForRepeater(payload) {
     notify(tOr("messages.errors.find_repeater_fail", "Falha ao buscar locais para repetidora: {error}").replace("{error}", err.message), "erro");
     throw err;
   });
-}
-
-async function generatePivotInCircle(payload) {
-  return apiRequest("/simulation/generate_pivot_in_circle", {
-    method: "POST",
-    body: JSON.stringify(payload)
-  }).catch((err) => {
-    notify(tOr("messages.errors.pivot_generation_fail", "Falha ao criar pivô: {error}").replace("{error}", err.message), "erro");
-    throw err;
-  });
-}
-
-async function optimizeNetwork(payload) {
-  const requestOptions = {
-    method: "POST",
-    body: JSON.stringify(payload)
-  };
-  try {
-    return await apiRequest("/simulation/optimize_network", requestOptions);
-  } catch (err) {
-    if (/Erro 404/.test(err.message)) {
-      try {
-        return await apiRequest("/simulation/optimize-network", requestOptions);
-      } catch (fallbackErr) {
-        notify(tOr("messages.errors.network_optimization_fail", "Falha ao otimizar rede: {error}").replace("{error}", fallbackErr.message), "erro");
-        throw fallbackErr;
-      }
-    }
-    notify(tOr("messages.errors.network_optimization_fail", "Falha ao otimizar rede: {error}").replace("{error}", err.message), "erro");
-    throw err;
-  }
 }
 
 async function exportPdfReport(payload, fileHandle) {

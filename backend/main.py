@@ -182,7 +182,6 @@ async def read_root() -> dict[str, str]:
     tags=["Health"],
 )
 async def health() -> dict[str, str]:
-    logger.info("event=endpoint_access endpoint=/health status=ok")
     return {"status": "ok"}
 
 

@@ -1,32 +1,36 @@
-import re
-from PIL import Image
-import httpx
-import requests  # Adicionado para downloads
-from math import sqrt, radians, sin, cos, atan2
-from typing import List, Dict, Optional, Union, TypedDict, Tuple, Any
-from pathlib import Path
-import logging
+# backend/services/analysis_service.py
+# Cobertura (pixel do overlay), perfil de elevação / visada e busca de locais
+# para repetidora.
+
 import asyncio
 import hashlib
 import json
+import logging
+import os
+import re
+import threading
+import uuid
+from collections import OrderedDict
+from math import atan2, ceil, cos, radians, sin, sqrt
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple, TypedDict, Union
 
-# DEM / geoprocessamento
-import rasterio
-import rasterio.mask
-from rasterio.warp import calculate_default_transform, reproject, Resampling
+import httpx
 import numpy as np
+import shapely
+from fastapi.concurrency import run_in_threadpool
+from PIL import Image
 from scipy.ndimage import maximum_filter
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import Polygon
+from shapely.ops import unary_union
 
 from backend.config import settings
-from backend.services import cloudrf_service
-from backend.services.i18n_service import i18n_service
-from fastapi.concurrency import run_in_threadpool
-
 from backend.exceptions import DEMProcessingError
+from backend.services import cloudrf_service, dem_store
+from backend.services.i18n_service import i18n_service
 
-# Configuração do Logger
 logger = logging.getLogger("irricontrol")
+
 
 # --- Tipos Personalizados ---
 class PivoInputData(TypedDict, total=False):
@@ -36,16 +40,19 @@ class PivoInputData(TypedDict, total=False):
     type: str
     fora: Optional[bool]
 
+
 class OverlayInputData(TypedDict):
     id: Optional[str]
     imagem_path: Union[str, Path]
     bounds: Tuple[float, float, float, float]  # (S, W, N, E)
+
 
 class ElevationPoint(TypedDict):
     lat: float
     lon: float
     elev: Optional[float]
     dist: float
+
 
 class BlockageInfo(TypedDict):
     lat: float
@@ -54,10 +61,15 @@ class BlockageInfo(TypedDict):
     diff: float
     dist: float
 
-class ElevationProfileResult(TypedDict):
+
+class ElevationProfileResult(TypedDict, total=False):
     perfil: List[ElevationPoint]
     bloqueio: Optional[BlockageInfo]
     ponto_mais_alto: Dict[str, Optional[float]]
+    # Quanto a antena do PRIMEIRO ponto precisa subir para a visada livrar o
+    # terreno em todo o trajeto (0 quando já há visada).
+    altura_extra_necessaria: float
+
 
 class CandidateSite(TypedDict):
     lat: float
@@ -69,129 +81,179 @@ class CandidateSite(TypedDict):
     altura_necessaria_torre: Optional[float]
 
 
-# --- Funções Auxiliares ---
+# ---------------------------------------------------------------------------
+# Constantes
+# ---------------------------------------------------------------------------
+PROXIMITY_THRESHOLD_METERS = 20.0
+# Busca de repetidora
+MAX_DIST_REPETIDORA_ALVO_M = 1800.0
+TAM_FILTRO_PICO = 5
+# Dois candidatos não ficam a menos disso um do outro. Em terreno plano quase
+# todo pixel é "pico" (SRTM em metros inteiros); sem isso a lista enchia de
+# pontos colados no mesmo platô.
+MIN_ESPACAMENTO_CANDIDATOS_M = 120.0
+FOLGA_ALTURA_TORRE_M = 3.0
+# Perfil de elevação
+_PERFIL_PASSO_M = 30.0        # resolução do relevo (~1 arco-segundo)
+_PERFIL_MAX_PASSOS = 400
+# A API pública de elevação (plano B) aceita ~1 chamada por segundo.
+_api_semaphore = asyncio.Semaphore(1)
+
+
+# ---------------------------------------------------------------------------
+# Funções Auxiliares
+# ---------------------------------------------------------------------------
 def haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Distância em metros entre dois pontos geográficos."""
     R = 6371000  # m
     phi1, phi2 = radians(lat1), radians(lat2)
     dphi = radians(lat2 - lat1)
     dlambda = radians(lon2 - lon1)
-    a = sin(dphi / 2)**2 + cos(phi1) * cos(phi2) * sin(dlambda / 2)**2
+    a = sin(dphi / 2) ** 2 + cos(phi1) * cos(phi2) * sin(dlambda / 2) ** 2
     c = 2 * atan2(sqrt(a), sqrt(1 - a))
     return R * c
 
 
+def _haversine_np(lat1: float, lon1: float, lats: np.ndarray, lons: np.ndarray) -> np.ndarray:
+    """haversine() vetorizado: distância (m) de um ponto a vários."""
+    R = 6371000.0
+    phi1 = np.radians(lat1)
+    phi2 = np.radians(lats)
+    dphi = phi2 - phi1
+    dlambda = np.radians(lons - lon1)
+    a = np.sin(dphi / 2) ** 2 + np.cos(phi1) * np.cos(phi2) * np.sin(dlambda / 2) ** 2
+    return 2 * R * np.arctan2(np.sqrt(a), np.sqrt(np.clip(1 - a, 0, None)))
+
+
+def _normalize_bounds(bounds) -> Optional[Tuple[float, float, float, float]]:
+    b = list(bounds)
+    if len(b) != 4:
+        return None
+    s, w, n, e = (float(v) for v in b)
+    if s > n:
+        s, n = n, s
+    if w > e:
+        w, e = e, w
+    return s, w, n, e
+
+
+# ---------------------------------------------------------------------------
+# Canal alpha dos overlays (em memória)
+# ---------------------------------------------------------------------------
+# Antes cada reavaliação abria e decodificava todos os PNGs de novo (duas vezes
+# por chamada: pivôs e bombas). Agora o canal alpha fica guardado e só é relido
+# se o arquivo mudar.
+_ALPHA_CACHE_MAX = 16
+_alpha_cache: "OrderedDict[Tuple[str, int, int], np.ndarray]" = OrderedDict()
+_alpha_lock = threading.Lock()
+
+
+def _get_alpha(imagem_path: Path) -> Optional[np.ndarray]:
+    """Canal alpha (uint8, [linha, coluna]) do PNG de cobertura; None se o arquivo não existe."""
+    try:
+        st = imagem_path.stat()
+    except OSError:
+        return None
+    key = (str(imagem_path), st.st_mtime_ns, st.st_size)
+    with _alpha_lock:
+        cached = _alpha_cache.get(key)
+        if cached is not None:
+            _alpha_cache.move_to_end(key)
+            return cached
+    with Image.open(imagem_path) as img:
+        alpha = np.asarray(img.convert("RGBA").getchannel("A"), dtype=np.uint8).copy()
+    alpha.setflags(write=False)
+    with _alpha_lock:
+        _alpha_cache[key] = alpha
+        _alpha_cache.move_to_end(key)
+        while len(_alpha_cache) > _ALPHA_CACHE_MAX:
+            _alpha_cache.popitem(last=False)
+    return alpha
+
+
+def _covered_by_overlay(
+    alpha: np.ndarray, bounds: Tuple[float, float, float, float], lats: np.ndarray, lons: np.ndarray
+) -> np.ndarray:
+    """True onde o pixel do overlay correspondente a (lat, lon) é opaco o bastante."""
+    s, w, n, e = bounds
+    delta_lon, delta_lat = e - w, n - s
+    out = np.zeros(lats.shape, dtype=bool)
+    if delta_lon == 0 or delta_lat == 0:
+        return out
+    h, wd = alpha.shape
+    px = np.floor(((lons - w) / delta_lon) * wd)
+    py = np.floor(((n - lats) / delta_lat) * h)
+    inside = (px >= 0) & (px < wd) & (py >= 0) & (py < h)
+    if inside.any():
+        vals = alpha[py[inside].astype(np.int64), px[inside].astype(np.int64)]
+        out[inside] = vals > settings.SIM_ALPHA_THRESHOLD
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Cobertura de pivôs / bombas
+# ---------------------------------------------------------------------------
 def _check_coverage_sync(
     entities: List[Dict[str, Any]],
     overlays_info: List[OverlayInputData],
-    signal_sources: List[Dict[str, float]]
+    signal_sources: List[Dict[str, float]],
 ) -> List[Dict[str, Any]]:
     """
     Verifica cobertura usando overlays RGBA (canal alpha) + zona de segurança de proximidade.
     (Síncrona; é rodada no threadpool.)
     """
-    logger.info("(Thread) Checking coverage for %d entities with %d signal sources.",
-                len(entities), len(signal_sources))
-    imagens_abertas_cache: Dict[Path, Image.Image] = {}
-    entities_atualizadas: List[Dict[str, Any]] = []
-    sem_sinal = 0
+    if not entities:
+        return []
 
-    PROXIMITY_THRESHOLD_METERS = 20.0
+    lats = np.array([float(e["lat"]) for e in entities], dtype=np.float64)
+    lons = np.array([float(e["lon"]) for e in entities], dtype=np.float64)
+    coberto = np.zeros(len(entities), dtype=bool)
 
-    try:
-        for entity_data in entities:
-            entity_data_atualizado = entity_data.copy()
-            lat, lon = entity_data["lat"], entity_data["lon"]
-            coberto = False
+    # 1) Zona de segurança (colado na fonte de sinal)
+    for source in signal_sources or []:
+        try:
+            coberto |= _haversine_np(float(source["lat"]), float(source["lon"]), lats, lons) < PROXIMITY_THRESHOLD_METERS
+        except (KeyError, TypeError, ValueError):
+            continue
 
-            # 1) Zona de segurança (próximo à fonte)
-            for source in signal_sources:
-                distance = haversine(lat, lon, source['lat'], source['lon'])
-                if distance < PROXIMITY_THRESHOLD_METERS:
-                    coberto = True
-                    logger.info("  -> '%s' within safety zone (%.1fm).", entity_data.get("nome", "<sem nome>"), distance)
-                    break
+    # 2) Pixel do overlay
+    for overlay_data in overlays_info or []:
+        if coberto.all():
+            break
+        bounds = _normalize_bounds(overlay_data["bounds"])
+        if bounds is None:
+            logger.warning("  -> Invalid bounds for overlay: %s", overlay_data.get("bounds"))
+            continue
+        imagem_path = Path(overlay_data["imagem_path"])
+        try:
+            alpha = _get_alpha(imagem_path)
+        except Exception as ex:
+            logger.error("  -> Error reading overlay %s: %s", imagem_path.name, ex, exc_info=True)
+            continue
+        if alpha is None:
+            logger.warning("  -> Image not found: %s. Skipping overlay.", imagem_path)
+            continue
+        coberto |= _covered_by_overlay(alpha, bounds, lats, lons)
 
-            if coberto:
-                entity_data_atualizado["fora"] = False
-                entities_atualizadas.append(entity_data_atualizado)
-                continue
+    resultado: List[Dict[str, Any]] = []
+    for entity_data, ok in zip(entities, coberto.tolist()):
+        atualizado = entity_data.copy()
+        atualizado["fora"] = not ok
+        resultado.append(atualizado)
 
-            # 2) Teste de cobertura por pixel alpha
-            motivos: List[str] = []
-            for overlay_data in overlays_info:
-                bounds = list(overlay_data["bounds"])
-                if len(bounds) != 4:
-                    logger.warning("  -> Invalid bounds for overlay: %s", bounds)
-                    continue
-
-                s, w, n, e = bounds
-                if s > n: s, n = n, s
-                if w > e: w, e = e, w
-
-                imagem_path = Path(overlay_data["imagem_path"])
-
-                if not imagem_path.is_file():
-                    logger.warning("  -> Image not found: %s. Skipping overlay.", imagem_path)
-                    motivos.append(f"{imagem_path.name}: imagem nao encontrada")
-                    continue
-
-                try:
-                    if imagem_path not in imagens_abertas_cache:
-                        imagens_abertas_cache[imagem_path] = Image.open(imagem_path).convert("RGBA")
-
-                    pil_image = imagens_abertas_cache[imagem_path]
-                    img_width, img_height = pil_image.size
-
-                    delta_lon = e - w
-                    delta_lat = n - s
-                    if delta_lon == 0 or delta_lat == 0:
-                        continue
-
-                    pixel_x = int(((lon - w) / delta_lon) * img_width)
-                    pixel_y = int(((n - lat) / delta_lat) * img_height)
-
-                    if 0 <= pixel_x < img_width and 0 <= pixel_y < img_height:
-                        _, _, _, alpha = pil_image.getpixel((pixel_x, pixel_y))
-                        if alpha > settings.SIM_ALPHA_THRESHOLD:
-                            coberto = True
-                            break
-                        motivos.append(f"{imagem_path.name}: pixel ({pixel_x},{pixel_y}) alpha={alpha}")
-                    else:
-                        motivos.append(f"{imagem_path.name}: fora da imagem ({pixel_x},{pixel_y})")
-                except Exception as ex:
-                    logger.error("  -> Error analysing overlay for '%s': %s",
-                                entity_data.get("nome", "<sem nome>"), ex, exc_info=True)
-
-            entity_data_atualizado["fora"] = not coberto
-            if not coberto:
-                # Mostra no log POR QUE ficou sem sinal (imagem que não achou,
-                # pixel transparente etc.). Em DEBUG pra não inundar o log do
-                # Render a cada liga/desliga de cobertura; o total vai em INFO.
-                sem_sinal += 1
-                logger.debug("  -> '%s' sem sinal (%.6f, %.6f): %s",
-                            entity_data.get("nome", "<sem nome>"), lat, lon,
-                            "; ".join(motivos) or "nenhum overlay enviado")
-            entities_atualizadas.append(entity_data_atualizado)
-    finally:
-        for img_obj in imagens_abertas_cache.values():
-            try:
-                img_obj.close()
-            except Exception:
-                pass
-
-    logger.info("  -> (Thread) Concluída verificação de %d entidades (%d sem sinal).",
-                len(entities), sem_sinal)
-    return entities_atualizadas
+    logger.info(
+        "  -> (Thread) Cobertura de %d entidades verificada (%d sem sinal).",
+        len(entities), int((~coberto).sum()),
+    )
+    return resultado
 
 
 async def verificar_cobertura_pivos(
     pivos: List[Dict[str, Any]],
     overlays_info: List[OverlayInputData],
-    signal_sources: List[Dict[str, float]]
+    signal_sources: List[Dict[str, float]],
 ) -> List[Dict[str, Any]]:
     """Verifica cobertura de pivôs no threadpool."""
-    logger.info("Delegando verificação de %d pivôs p/ threadpool.", len(pivos))
     return await run_in_threadpool(
         _check_coverage_sync, entities=pivos, overlays_info=overlays_info, signal_sources=signal_sources
     )
@@ -200,27 +262,85 @@ async def verificar_cobertura_pivos(
 async def verificar_cobertura_bombas(
     bombas: List[Dict[str, Any]],
     overlays_info: List[OverlayInputData],
-    signal_sources: List[Dict[str, float]]
+    signal_sources: List[Dict[str, float]],
 ) -> List[Dict[str, Any]]:
     """Verifica cobertura de bombas no threadpool."""
-    logger.info("Delegando verificação de %d bombas p/ threadpool.", len(bombas))
     return await run_in_threadpool(
         _check_coverage_sync, entities=bombas, overlays_info=overlays_info, signal_sources=signal_sources
     )
 
 
-async def obter_perfil_elevacao(pontos: List[Tuple[float, float]], alt1: float, alt2: float) -> ElevationProfileResult:
-    """
-    Perfil de elevação entre 2 pontos (ordem importa, pois alt1/alt2 são aplicadas nos extremos).
-    Usa cache local para reduzir chamadas à API.
-    """
-    if len(pontos) != 2:
-        raise DEMProcessingError("São necessários exatamente dois pontos para o perfil de elevação.")
+# ---------------------------------------------------------------------------
+# Perfil de elevação / visada
+# ---------------------------------------------------------------------------
+def _montar_perfil(
+    lats: np.ndarray, lons: np.ndarray, elev: np.ndarray, alt1: float, alt2: float
+) -> ElevationProfileResult:
+    """Monta a resposta do perfil (pontos, bloqueio, ponto mais alto) a partir das elevações."""
+    n = len(elev) - 1
+    frac = np.arange(n + 1) / n
+    topo1 = float(elev[0]) + float(alt1)
+    topo2 = float(elev[-1]) + float(alt2)
+    visada = topo1 + frac * (topo2 - topo1)
+    diff = elev - visada
 
+    ponto_bloqueio: Optional[BlockageInfo] = None
+    altura_extra = 0.0
+    if n >= 2:
+        interior = diff[1:n]
+        i_max = int(np.argmax(interior)) + 1
+        if diff[i_max] > 0:
+            ponto_bloqueio = {
+                "lat": float(lats[i_max]),
+                "lon": float(lons[i_max]),
+                "elev": float(elev[i_max]),
+                "diff": float(diff[i_max]),
+                "dist": float(frac[i_max]),
+            }
+            # Subir a antena do ponto 1 em X levanta a linha de visada, na fração
+            # f do trajeto, só X*(1-f). Então um obstáculo de "diff" metros em f
+            # exige diff/(1-f) — e vale o pior obstáculo do caminho.
+            necessario = interior / (1.0 - frac[1:n])
+            altura_extra = float(max(0.0, np.max(necessario)))
+
+    i_alto = int(np.argmax(elev))
+    return {
+        "perfil": [
+            {"lat": float(lats[i]), "lon": float(lons[i]), "elev": float(elev[i]), "dist": float(frac[i])}
+            for i in range(n + 1)
+        ],
+        "bloqueio": ponto_bloqueio,
+        "ponto_mais_alto": {"lat": float(lats[i_alto]), "lon": float(lons[i_alto]), "elev": float(elev[i_alto])},
+        "altura_extra_necessaria": altura_extra,
+    }
+
+
+def _amostrar_trajeto(p1: Tuple[float, float], p2: Tuple[float, float], passos: int):
+    frac = np.arange(passos + 1) / passos
+    lats = p1[0] + (p2[0] - p1[0]) * frac
+    lons = p1[1] + (p2[1] - p1[1]) * frac
+    return lats, lons
+
+
+def _perfil_local_sync(
+    p1: Tuple[float, float], p2: Tuple[float, float], alt1: float, alt2: float
+) -> ElevationProfileResult:
+    """Perfil calculado com o relevo local (dem_store). Síncrono: rode no threadpool."""
+    dist_m = haversine(p1[0], p1[1], p2[0], p2[1])
+    passos = int(min(_PERFIL_MAX_PASSOS, max(settings.SIM_ELEVATION_STEPS, ceil(dist_m / _PERFIL_PASSO_M))))
+    lats, lons = _amostrar_trajeto(p1, p2, passos)
+    elev = dem_store.sample(lats, lons, bilinear=True)
+    if np.isnan(elev).any():
+        raise DEMProcessingError("Sem dados de relevo em parte do trajeto.")
+    return _montar_perfil(lats, lons, elev, alt1, alt2)
+
+
+async def _perfil_via_api(
+    p1: Tuple[float, float], p2: Tuple[float, float], alt1: float, alt2: float
+) -> ElevationProfileResult:
+    """Plano B: API pública de elevação (lenta e com limite de chamadas), com cache em disco."""
     cache_key_string = (
-        f"p1:{pontos[0][0]:.6f},{pontos[0][1]:.6f}|"
-        f"p2:{pontos[1][0]:.6f},{pontos[1][1]:.6f}|"
-        f"alt1:{alt1}|alt2:{alt2}"
+        f"p1:{p1[0]:.6f},{p1[1]:.6f}|p2:{p2[0]:.6f},{p2[1]:.6f}|alt1:{alt1}|alt2:{alt2}"
     )
     cache_hash = hashlib.sha256(cache_key_string.encode()).hexdigest()
     cache_dir = settings.ELEVATION_CACHE_PATH
@@ -228,341 +348,245 @@ async def obter_perfil_elevacao(pontos: List[Tuple[float, float]], alt1: float, 
     cache_file_path = cache_dir / f"{cache_hash}.json"
 
     if cache_file_path.exists():
-        logger.info("CACHE HIT: perfil %s", cache_hash[:12])
-        with open(cache_file_path, "r", encoding="utf-8") as f:
-            return json.load(f)
+        try:
+            with open(cache_file_path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            logger.warning("Cache de perfil corrompido (%s). Recalculando.", cache_file_path.name)
 
     num_passos = settings.SIM_ELEVATION_STEPS
-    logger.info("CACHE MISS: calculando perfil (%d passos) entre %s e %s.",
-                num_passos, pontos[0], pontos[1])
-
-    pontos_amostrados = [
-        (pontos[0][0] + (pontos[1][0] - pontos[0][0]) * i / num_passos,
-         pontos[0][1] + (pontos[1][1] - pontos[0][1]) * i / num_passos)
-        for i in range(num_passos + 1)
-    ]
-
-    coords_param_str = "|".join([f"{lat:.6f},{lon:.6f}" for lat, lon in pontos_amostrados])
+    lats, lons = _amostrar_trajeto(p1, p2, num_passos)
+    coords_param_str = "|".join(f"{la:.6f},{lo:.6f}" for la, lo in zip(lats, lons))
     url_api_elevacao = f"https://api.opentopodata.org/v1/srtm90m?locations={coords_param_str}&interpolation=cubic"
 
-    async with await cloudrf_service.get_http_client() as client:
-        try:
-            response = await client.get(url_api_elevacao, timeout=20.0)
-            response.raise_for_status()
-            dados_api = response.json()
-        except httpx.HTTPStatusError as e_http:
-            logger.error("Elevation API HTTP error: %s %s", e_http.response.status_code, e_http.response.text, exc_info=True)
-            raise DEMProcessingError(f"API de elevação respondeu com erro (HTTP {e_http.response.status_code}).")
-        except httpx.RequestError as e_req:
-            logger.error("Elevation API network error: %s", e_req, exc_info=True)
-            raise DEMProcessingError(f"Falha na comunicação com a API de elevação: {e_req}")
-        except Exception as e_geral:
-            logger.error("Elevation API unexpected error: %s", e_geral, exc_info=True)
-            raise DEMProcessingError(f"Erro inesperado ao processar dados de elevação: {e_geral}")
+    async with _api_semaphore:
+        async with await cloudrf_service.get_http_client() as client:
+            try:
+                response = await client.get(url_api_elevacao, timeout=20.0)
+                if response.status_code == 429:
+                    await asyncio.sleep(1.2)
+                    response = await client.get(url_api_elevacao, timeout=20.0)
+                response.raise_for_status()
+                dados_api = response.json()
+            except httpx.HTTPStatusError as e_http:
+                logger.error("Elevation API HTTP error: %s", e_http.response.status_code)
+                raise DEMProcessingError(f"API de elevação respondeu com erro (HTTP {e_http.response.status_code}).")
+            except httpx.RequestError as e_req:
+                logger.error("Elevation API network error: %s", e_req)
+                raise DEMProcessingError(f"Falha na comunicação com a API de elevação: {e_req}")
+            except Exception as e_geral:
+                logger.error("Elevation API unexpected error: %s", e_geral, exc_info=True)
+                raise DEMProcessingError(f"Erro inesperado ao processar dados de elevação: {e_geral}")
 
     results = (dados_api or {}).get("results") or []
-    if len(results) != len(pontos_amostrados):
-        raise DEMProcessingError(f"Resposta de elevação inesperada (esperado {len(pontos_amostrados)}, veio {len(results)}).")
-
-    elevacoes_terreno = [res.get("elevation") for res in results]
-    if any(e is None for e in elevacoes_terreno):
+    if len(results) != len(lats):
+        raise DEMProcessingError(f"Resposta de elevação inesperada (esperado {len(lats)}, veio {len(results)}).")
+    elevacoes = [res.get("elevation") for res in results]
+    if any(e is None for e in elevacoes):
         raise DEMProcessingError("Dados de elevação inválidos (valor 'null' encontrado).")
 
-    logger.info("  -> Elevações (Min: %.1fm, Max: %.1fm)", min(elevacoes_terreno), max(elevacoes_terreno))
+    final_result = _montar_perfil(lats, lons, np.asarray(elevacoes, dtype=np.float64), alt1, alt2)
 
-    elevacao_total_ponto1 = elevacoes_terreno[0] + alt1
-    elevacao_total_ponto2 = elevacoes_terreno[-1] + alt2
-    linha_visada_elev = [
-        elevacao_total_ponto1 + i * (elevacao_total_ponto2 - elevacao_total_ponto1) / num_passos
-        for i in range(num_passos + 1)
-    ]
-
-    ponto_bloqueio: Optional[BlockageInfo] = None
-    max_diferenca_bloqueio = 0.0
-
-    for i in range(1, num_passos):
-        elev_terreno_atual = elevacoes_terreno[i]
-        elev_visada_atual = linha_visada_elev[i]
-        if elev_terreno_atual > elev_visada_atual:
-            diferenca = elev_terreno_atual - elev_visada_atual
-            if diferenca > max_diferenca_bloqueio:
-                max_diferenca_bloqueio = diferenca
-                ponto_bloqueio = {
-                    "lat": pontos_amostrados[i][0],
-                    "lon": pontos_amostrados[i][1],
-                    "elev": float(elev_terreno_atual),
-                    "diff": float(diferenca),
-                    "dist": i / num_passos
-                }
-
-    idx_elev_max = int(np.argmax(elevacoes_terreno))
-    ponto_mais_alto: Dict[str, Optional[float]] = {
-        "lat": pontos_amostrados[idx_elev_max][0],
-        "lon": pontos_amostrados[idx_elev_max][1],
-        "elev": float(elevacoes_terreno[idx_elev_max])
-    }
-
-    perfil_final: List[ElevationPoint] = [
-        {"lat": pontos_amostrados[i][0], "lon": pontos_amostrados[i][1],
-            "elev": float(elevacoes_terreno[i]), "dist": i / num_passos}
-        for i in range(num_passos + 1)
-    ]
-
-    final_result: ElevationProfileResult = {
-        "perfil": perfil_final,
-        "bloqueio": ponto_bloqueio,
-        "ponto_mais_alto": ponto_mais_alto
-    }
-    with open(cache_file_path, "w", encoding="utf-8") as f:
-        json.dump(final_result, f, indent=4)
-    logger.info(" -> Perfil salvo no cache: %s", cache_file_path.name)
+    # Escrita atômica: um arquivo pela metade deixava o perfil dando erro pra sempre.
+    tmp_path = cache_file_path.with_name(f"{cache_file_path.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(final_result, f)
+        os.replace(tmp_path, cache_file_path)
+    except OSError as e:
+        logger.warning("Não foi possível salvar o cache do perfil: %s", e)
+        tmp_path.unlink(missing_ok=True)
     return final_result
 
 
-def _download_file(url: str, output_path: Path) -> None:
-    """Faz o download de um arquivo de forma robusta."""
-    try:
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        with requests.get(url, stream=True, timeout=90) as r:
-            r.raise_for_status()
-            with open(output_path, 'wb') as f:
-                for chunk in r.iter_content(chunk_size=8192):
-                    if chunk:
-                        f.write(chunk)
-        logger.info("    -> (DEM) Download concluído: %s", output_path)
-    except requests.RequestException as e:
-        logger.error("    -> (DEM) Download failed for %s: %s", url, e)
-        raise DEMProcessingError(f"Falha ao baixar o arquivo de elevação: {e}")
-
-
-def _download_and_clip_dem(bounds_dem_wgs84: Tuple[float, float, float, float], output_dem_path: Path) -> None:
+async def obter_perfil_elevacao(pontos: List[Tuple[float, float]], alt1: float, alt2: float) -> ElevationProfileResult:
     """
-    Baixa o DEM de uma fonte pública (AWS) e recorta usando Rasterio.
+    Perfil de elevação entre 2 pontos (ordem importa, pois alt1/alt2 são aplicadas nos extremos).
+
+    Usa o relevo local (tiles SRTM guardados em disco): sem chamada externa por
+    perfil. Só se o tile da região não puder ser baixado é que cai na API pública.
     """
-    min_lon, min_lat, max_lon, max_lat = bounds_dem_wgs84
-    lat_tile, lon_tile = int(np.floor(min_lat)), int(np.floor(min_lon))
-    N_S, W_E = ('N' if lat_tile >= 0 else 'S'), ('W' if lon_tile < 0 else 'E')
-    lat_str, lon_str = f"{abs(lat_tile):02d}", f"{abs(lon_tile):03d}"
-    tile_url = f"https://elevation-tiles-prod.s3.amazonaws.com/skadi/{N_S}{lat_str}/{N_S}{lat_str}{W_E}{lon_str}.hgt.gz"
-
-    dem_temp_dir = output_dem_path.parent / "temp"
-    dem_temp_dir.mkdir(parents=True, exist_ok=True)
-    temp_gz_path = dem_temp_dir / f"{N_S}{lat_str}{W_E}{lon_str}.hgt.gz"
-
-    logger.info("    -> (DEM) Baixando tile de elevação de: %s", tile_url)
-    _download_file(tile_url, temp_gz_path)
+    if len(pontos) != 2:
+        raise DEMProcessingError("São necessários exatamente dois pontos para o perfil de elevação.")
+    p1 = (float(pontos[0][0]), float(pontos[0][1]))
+    p2 = (float(pontos[1][0]), float(pontos[1][1]))
+    for lat, lon in (p1, p2):
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise DEMProcessingError("Coordenadas fora do intervalo válido.")
 
     try:
-        logger.info("    -> (DEM) Recortando tile para os limites da área...")
-        geom = box(min_lon, min_lat, max_lon, max_lat)
-        with rasterio.open(f"gzip://{temp_gz_path}") as src:
-            out_image, out_transform = rasterio.mask.mask(src, [geom], crop=True)
-            out_meta = src.meta.copy()
+        return await run_in_threadpool(_perfil_local_sync, p1, p2, alt1, alt2)
+    except DEMProcessingError as e:
+        logger.warning("Relevo local indisponível (%s). Usando a API pública de elevação.", e)
+        return await _perfil_via_api(p1, p2, alt1, alt2)
 
-        out_meta.update({
-            "driver": "GTiff", "height": out_image.shape[1],
-            "width": out_image.shape[2], "transform": out_transform,
-            "compress": "deflate"
+
+# ---------------------------------------------------------------------------
+# Busca de locais para repetidora
+# ---------------------------------------------------------------------------
+def _buscar_locais_sync(
+    alvo_lat: float,
+    alvo_lon: float,
+    altura_antena: float,
+    altura_receptor: float,
+    overlays: List[Tuple[Path, Tuple[float, float, float, float]]],
+    pivot_polygons_coords_data: Optional[List[List[Tuple[float, float]]]],
+) -> List[CandidateSite]:
+    """Toda a busca (relevo, picos, filtros e visada) em memória. Roda no threadpool."""
+    # Só interessa o terreno a até MAX_DIST do alvo E dentro de alguma cobertura.
+    d_lat = MAX_DIST_REPETIDORA_ALVO_M / 111_000.0
+    d_lon = MAX_DIST_REPETIDORA_ALVO_M / (111_000.0 * max(cos(radians(alvo_lat)), 0.01))
+    south, north = alvo_lat - d_lat, alvo_lat + d_lat
+    west, east = alvo_lon - d_lon, alvo_lon + d_lon
+    ov_s = min(b[0] for _, b in overlays)
+    ov_w = min(b[1] for _, b in overlays)
+    ov_n = max(b[2] for _, b in overlays)
+    ov_e = max(b[3] for _, b in overlays)
+    south, north = max(south, ov_s), min(north, ov_n)
+    west, east = max(west, ov_w), min(east, ov_e)
+    if south >= north or west >= east:
+        return []  # nenhuma cobertura chega perto do alvo
+
+    # dem_store.grid junta quantos tiles de 1° forem necessários (antes só o
+    # tile do canto era baixado e fazendas na divisa de grau perdiam metade da área).
+    elev, lats, lons = dem_store.grid(south, west, north, east)
+    lon_grid, lat_grid = np.meshgrid(lons, lats)
+
+    # Picos locais (NaN vira -inf pra não contaminar a janela do filtro).
+    filled = np.where(np.isnan(elev), -np.inf, elev)
+    vizinhanca_max = maximum_filter(filled, size=TAM_FILTRO_PICO, mode="nearest")
+    mask = (filled == vizinhanca_max) & np.isfinite(filled)
+
+    # Distância até o alvo
+    dist = _haversine_np(alvo_lat, alvo_lon, lat_grid, lon_grid)
+    mask &= dist <= MAX_DIST_REPETIDORA_ALVO_M
+    if not mask.any():
+        return []
+
+    ys, xs = np.nonzero(mask)
+    c_lat, c_lon = lat_grid[ys, xs], lon_grid[ys, xs]
+    c_elev, c_dist = elev[ys, xs].astype(np.float64), dist[ys, xs]
+
+    # Precisa estar dentro de alguma área com sinal
+    em_sinal = np.zeros(c_lat.shape, dtype=bool)
+    for path, bounds in overlays:
+        try:
+            alpha = _get_alpha(path)
+        except Exception as e_img:
+            logger.warning("    -> Error verifying overlay %s: %s", path.name, e_img)
+            continue
+        if alpha is not None:
+            em_sinal |= _covered_by_overlay(alpha, bounds, c_lat, c_lon)
+
+    # ... e fora da área irrigada dos pivôs
+    keep = em_sinal
+    if pivot_polygons_coords_data and keep.any():
+        polys: List[Polygon] = []
+        for coords in pivot_polygons_coords_data:
+            if not coords or len(coords) < 3:
+                continue
+            try:
+                poly = Polygon([(float(lon), float(lat)) for (lat, lon) in coords])
+                if not poly.is_valid:
+                    poly = poly.buffer(0)
+                if not poly.is_empty:
+                    polys.append(poly)
+            except Exception as e_shapely:
+                logger.warning("  -> Error creating Shapely polygon: %s", e_shapely)
+        if polys:
+            area_pivos = unary_union(polys)
+            keep = keep & ~shapely.contains_xy(area_pivos, c_lon, c_lat)
+
+    c_lat, c_lon, c_elev, c_dist = c_lat[keep], c_lon[keep], c_elev[keep], c_dist[keep]
+    if c_lat.size == 0:
+        return []
+
+    # Mais altos primeiro (desempate: mais perto do alvo) e SÓ ENTÃO o corte,
+    # com espaçamento mínimo entre os escolhidos.
+    ordem = np.lexsort((c_dist, -c_elev))
+    max_candidatos = int(settings.SIM_MAX_LOS_TASKS)
+    sel_lat: List[float] = []
+    sel_lon: List[float] = []
+    escolhidos: List[int] = []
+    for idx in ordem.tolist():
+        if sel_lat:
+            d = _haversine_np(float(c_lat[idx]), float(c_lon[idx]), np.asarray(sel_lat), np.asarray(sel_lon))
+            if float(d.min()) < MIN_ESPACAMENTO_CANDIDATOS_M:
+                continue
+        escolhidos.append(idx)
+        sel_lat.append(float(c_lat[idx]))
+        sel_lon.append(float(c_lon[idx]))
+        if len(escolhidos) >= max_candidatos:
+            break
+
+    logger.info(" -> %d candidato(s) após filtros; calculando visada no relevo local...", len(escolhidos))
+
+    sites: List[CandidateSite] = []
+    for idx in escolhidos:
+        lat, lon = float(c_lat[idx]), float(c_lon[idx])
+        try:
+            perfil = _perfil_local_sync((lat, lon), (alvo_lat, alvo_lon), altura_antena, altura_receptor)
+            info_bloq: Any = perfil.get("bloqueio")
+            tem_los = info_bloq is None
+            altura_torre = None
+            if not tem_los:
+                # Altura TOTAL de torre para livrar o pior obstáculo, com folga.
+                altura_torre = round(
+                    float(altura_antena) + float(perfil.get("altura_extra_necessaria", 0.0)) + FOLGA_ALTURA_TORRE_M, 1
+                )
+        except Exception as e_los:
+            tem_los, info_bloq, altura_torre = False, {"error_calculating_los": str(e_los)}, None
+        sites.append({
+            "lat": lat, "lon": lon,
+            "elevation": float(c_elev[idx]), "distance_to_target": float(c_dist[idx]),
+            "has_los": tem_los, "ponto_bloqueio": info_bloq, "altura_necessaria_torre": altura_torre,
         })
 
-        with rasterio.open(output_dem_path, "w", **out_meta) as dest:
-            dest.write(out_image)
-        logger.info("    -> (DEM) Arquivo DEM recortado e salvo em: %s", output_dem_path)
-
-    except Exception as e:
-        logger.error("    -> (DEM) Failed to clip DEM with Rasterio: %s", e, exc_info=True)
-        raise DEMProcessingError(f"Falha ao processar o arquivo DEM: {e}")
-    finally:
-        try:
-            temp_gz_path.unlink(missing_ok=True)
-        except Exception:
-            pass
-
-
-async def obter_dem_para_area_geografica(
-    lat_central: float, lon_central: float, raio_busca_km: float,
-    resolucao_desejada_m: Optional[float] = 90
-) -> Tuple[np.ndarray, rasterio.Affine, rasterio.crs.CRS, Optional[Any]]:
-    logger.info("  -> (DEM) Obtendo DEM para (%.4f, %.4f), raio: %.1fkm",
-                lat_central, lon_central, raio_busca_km)
-    dem_cache_dir = settings.ARQUIVOS_DIR_PATH / "dem_cache"
-    dem_cache_dir.mkdir(parents=True, exist_ok=True)
-
-    raio_busca_m = raio_busca_km * 1000
-    graus_lat_por_metro = 1.0 / 111000.0
-    graus_lon_por_metro_aprox = 1.0 / (111000.0 * cos(radians(lat_central)))
-    offset_lat = raio_busca_m * graus_lat_por_metro
-    offset_lon = raio_busca_m * graus_lon_por_metro_aprox
-
-    bounds_dem_wgs84 = (
-        lon_central - offset_lon, lat_central - offset_lat,
-        lon_central + offset_lon, lat_central + offset_lat
-    )
-
-    nome_arquivo_dem = f"dem_clip_lat{lat_central:.4f}_lon{lon_central:.4f}_r{int(raio_busca_m)}m.tif"
-    nome_arquivo_dem = nome_arquivo_dem.replace(".", "_").replace("-", "m")
-    path_arquivo_dem_local = dem_cache_dir / nome_arquivo_dem
-
-    try:
-        if not path_arquivo_dem_local.exists():
-            await run_in_threadpool(_download_and_clip_dem, bounds_dem_wgs84, path_arquivo_dem_local)
-        else:
-            logger.info("    -> (DEM) Using cached DEM: %s", path_arquivo_dem_local)
-
-        def _read_rasterio_dem(path: Path) -> Tuple[np.ndarray, rasterio.Affine, rasterio.crs.CRS, Optional[Any]]:
-            with rasterio.open(path) as src:
-                return src.read(1), src.transform, src.crs, src.nodata
-
-        return await run_in_threadpool(_read_rasterio_dem, path_arquivo_dem_local)
-    except DEMProcessingError:
-        raise
-    except Exception as e:
-        logger.error("  -> Critical error obtaining/processing DEM: %s", e, exc_info=True)
-        raise DEMProcessingError(f"Falha crítica ao obter DEM para a área: {e}")
+    sites.sort(key=lambda s: (not s["has_los"], -s["elevation"], s["distance_to_target"]))
+    return sites[:25]
 
 
 async def encontrar_locais_altos_para_repetidora(
     alvo_lat: float, alvo_lon: float, alvo_nome: str,
     altura_antena_repetidora_proposta: float, altura_receptor_pivo: float,
     active_overlays_data: List[OverlayInputData],
-    pivot_polygons_coords_data: Optional[List[List[Tuple[float, float]]]] = None
+    pivot_polygons_coords_data: Optional[List[List[Tuple[float, float]]]] = None,
 ) -> List[CandidateSite]:
-
-    logger.info("Searching repeater sites for pivot '%s' (%.5f, %.5f)",
-                alvo_nome, alvo_lat, alvo_lon)
+    logger.info("Searching repeater sites for pivot '%s' (%.5f, %.5f)", alvo_nome, alvo_lat, alvo_lon)
     if not active_overlays_data:
         return []
 
-    shapely_pivot_polygons: List[Polygon] = []
-    if pivot_polygons_coords_data:
-        for i, poly_coords_list in enumerate(pivot_polygons_coords_data):
-            shapely_coords = [(lon, lat) for (lat, lon) in poly_coords_list]
-            if len(shapely_coords) >= 3:
-                try:
-                    shapely_pivot_polygons.append(Polygon(shapely_coords))
-                except Exception as e_shapely:
-                    logger.warning("  -> Error creating Shapely polygon for cycle %d: %s", i + 1, e_shapely)
-
-    min_s, min_w = float('inf'), float('inf')
-    max_n, max_e = float('-inf'), float('-inf')
+    overlays: List[Tuple[Path, Tuple[float, float, float, float]]] = []
     for ov in active_overlays_data:
-        s, w, n, e = ov['bounds']
-        if s > n: s, n = n, s
-        if w > e: w, e = e, w
-        min_s, min_w = min(min_s, s), min(min_w, w)
-        max_n, max_e = max(max_n, n), max(max_e, e)
-    if any(val in (float('inf'), float('-inf')) for val in [min_s, max_n, min_w, max_e]):
+        bounds = _normalize_bounds(ov["bounds"])
+        if bounds is not None:
+            overlays.append((Path(ov["imagem_path"]), bounds))
+    if not overlays:
         raise DEMProcessingError("Limites de overlays ativos inválidos para busca de repetidoras.")
 
-    dem_center_lat, dem_center_lon = (min_s + max_n) / 2, (min_w + max_e) / 2
-    dist_w = haversine(dem_center_lat, min_w, dem_center_lat, max_e)
-    dist_h = haversine(min_s, dem_center_lon, max_n, dem_center_lon)
-    dem_search_radius_km = (sqrt(dist_w**2 + dist_h**2) / 2000) + 0.5
-
-    dem_array, dem_transform, _, dem_nodata_val = await obter_dem_para_area_geografica(
-        dem_center_lat, dem_center_lon, dem_search_radius_km, resolucao_desejada_m=90
-    )
-
-    candidate_sites_list: List[CandidateSite] = []
-    imagens_overlay_pil_cache: Dict[Path, Image.Image] = {}
-    MAX_DIST_REPETIDORA_ALVO_M = 1800.0
-    TAM_FILTRO_PICO = 5
-
-    def _find_peak_candidates_sync() -> Tuple[List[Any], List[Dict[str, float]]]:
-        """CPU/IO-bound peak detection and overlay filtering, run off the event loop."""
-        dem_picos = dem_array.copy().astype(np.float32)
-        if dem_nodata_val is not None:
-            dem_picos[dem_array == dem_nodata_val] = np.nan
-
-        valores_picos = maximum_filter(dem_picos, size=TAM_FILTRO_PICO, mode='constant', cval=np.nan)
-        mascara_picos = (dem_picos == valores_picos) & (~np.isnan(dem_picos))
-        ys, xs = np.where(mascara_picos)
-        xs_lon, ys_lat = rasterio.transform.xy(dem_transform, ys, xs, offset='center')
-
-        tasks_local, candidate_points_data_local = [], []
-        for idx, (peak_lon, peak_lat) in enumerate(zip(xs_lon, ys_lat)):
-            elev_pico = dem_picos[ys[idx], xs[idx]]
-            esta_em_area_sinal = False
-            for ov in active_overlays_data:
-                overlay_imagem_path = Path(ov['imagem_path'])
-                if not overlay_imagem_path.is_file(): continue
-                try:
-                    if overlay_imagem_path not in imagens_overlay_pil_cache:
-                        imagens_overlay_pil_cache[overlay_imagem_path] = Image.open(overlay_imagem_path).convert("RGBA")
-                    pil_img = imagens_overlay_pil_cache[overlay_imagem_path]
-                    ov_w, ov_h = pil_img.size
-                    s, w, n, e = ov['bounds']
-                    if s > n: s, n = n, s
-                    if w > e: w, e = e, w
-                    dlon, dlat = e - w, n - s
-                    if dlon == 0 or dlat == 0: continue
-                    px = int(((peak_lon - w) / dlon) * ov_w)
-                    py = int(((n - peak_lat) / dlat) * ov_h)
-                    if 0 <= px < ov_w and 0 <= py < ov_h and pil_img.getpixel((px, py))[3] > settings.SIM_ALPHA_THRESHOLD:
-                        esta_em_area_sinal = True
-                        break
-                except Exception as e_img:
-                    logger.warning("    -> Error verifying overlay %s: %s", overlay_imagem_path.name, e_img)
-
-            if not esta_em_area_sinal: continue
-            dist_alvo_m = haversine(alvo_lat, alvo_lon, peak_lat, peak_lon)
-            if dist_alvo_m > MAX_DIST_REPETIDORA_ALVO_M: continue
-            if shapely_pivot_polygons and any(poly.contains(Point(peak_lon, peak_lat)) for poly in shapely_pivot_polygons): continue
-
-            tasks_local.append(obter_perfil_elevacao(
-                pontos=[(peak_lat, peak_lon), (alvo_lat, alvo_lon)],
-                alt1=altura_antena_repetidora_proposta,
-                alt2=altura_receptor_pivo
-            ))
-            candidate_points_data_local.append({
-                "lat": float(peak_lat), "lon": float(peak_lon),
-                "elevation": float(elev_pico), "distance_to_target": float(dist_alvo_m)
-            })
-
-        return tasks_local, candidate_points_data_local
-
     try:
-        tasks, candidate_points_data = await run_in_threadpool(_find_peak_candidates_sync)
-
-        max_tasks = settings.SIM_MAX_LOS_TASKS
-        if len(tasks) > max_tasks:
-            logger.warning(" -> Reduzindo análises de LOS: %d -> %d (cap)", len(tasks), max_tasks)
-            tasks, candidate_points_data = tasks[:max_tasks], candidate_points_data[:max_tasks]
-
-        if tasks:
-            logger.info(" -> Disparando %d análises de perfil/LOS em paralelo...", len(tasks))
-            los_results = await asyncio.gather(*tasks, return_exceptions=True)
-            for i, result in enumerate(los_results):
-                point_data = candidate_points_data[i]
-                if isinstance(result, Exception):
-                    tem_los, info_bloq, altura_torre = False, {"error_calculating_los": str(result)}, None
-                else:
-                    perfil_result = result
-                    tem_los = perfil_result.get("bloqueio") is None
-                    info_bloq = perfil_result.get("bloqueio")
-                    altura_torre = None
-                    if not tem_los and info_bloq and isinstance(info_bloq.get("diff"), (int, float)):
-                        altura_torre = float(info_bloq["diff"]) + 3.0
-                candidate_sites_list.append({
-                    **point_data, "has_los": tem_los,
-                    "ponto_bloqueio": info_bloq, "altura_necessaria_torre": altura_torre
-                })
-    finally:
-        for img in imagens_overlay_pil_cache.values():
-            try: img.close()
-            except Exception: pass
-
-    candidate_sites_list.sort(key=lambda s: (
-        not s["has_los"], -(s.get("elevation", -float('inf'))), s.get("distance_to_target", float('inf'))
-    ))
-    return candidate_sites_list[:25]
+        return await run_in_threadpool(
+            _buscar_locais_sync,
+            float(alvo_lat), float(alvo_lon),
+            float(altura_antena_repetidora_proposta if altura_antena_repetidora_proposta is not None else 5.0),
+            float(altura_receptor_pivo if altura_receptor_pivo is not None else 3.0),
+            overlays, pivot_polygons_coords_data,
+        )
+    except DEMProcessingError:
+        raise
+    except Exception as e:
+        logger.error("  -> Critical error searching repeater sites: %s", e, exc_info=True)
+        raise DEMProcessingError(f"Falha ao analisar o relevo da área: {e}")
 
 
+# ---------------------------------------------------------------------------
+# Nome de pivô novo (mantido por compatibilidade; o front já calcula localmente)
+# ---------------------------------------------------------------------------
 def _find_next_pivot_number(pivos: List[PivoInputData]) -> int:
     max_number = 0
-    regex = re.compile(r'(\d+)$')
+    regex = re.compile(r"(\d+)$")
     for pivo in pivos:
-        match = regex.search(pivo.get('nome', ''))
+        match = regex.search(pivo.get("nome", ""))
         if match:
             number = int(match.group(1))
             if number > max_number:
@@ -572,17 +596,13 @@ def _find_next_pivot_number(pivos: List[PivoInputData]) -> int:
 
 def generate_pivot_at_center(
     center_lat: float, center_lon: float,
-    existing_pivos: List[PivoInputData], lang: str = 'pt-br'
+    existing_pivos: List[PivoInputData], lang: str = "pt-br",
 ) -> PivoInputData:
     """Gera um novo pivô no ponto central com nome sequencial traduzido."""
-    logger.info("Generating new pivot at (%.6f, %.6f) in language '%s'.",
-                center_lat, center_lon, lang)
     next_num = _find_next_pivot_number(existing_pivos)
     t = i18n_service.get_translator(lang)
-    pivot_base_name = t("entity_names.pivot")
-    new_pivot_name = f"{pivot_base_name} {next_num}"
-    logger.info("  -> Nome do novo pivô: '%s'", new_pivot_name)
+    new_pivot_name = f"{t('entity_names.pivot')} {next_num}"
     return {
         "nome": new_pivot_name, "lat": center_lat, "lon": center_lon,
-        "type": "pivo", "fora": None
+        "type": "pivo", "fora": None,
     }

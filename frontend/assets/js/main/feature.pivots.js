@@ -134,6 +134,21 @@ function findMatchingBomba(bombas, target) {
   return byCoords || bombas.find((b) => b.nome && target.nome && b.nome.trim() === target.nome.trim()) || null;
 }
 
+// Aplica o "fora/dentro de sinal" devolvido pelo backend. O backend responde
+// na MESMA ordem em que os pivôs foram enviados, então casa por posição (e
+// confere o nome). Só cai na busca por nome se a lista mudou no meio do
+// caminho. Antes era sempre por nome: dois pivôs com o mesmo nome recebiam o
+// status um do outro.
+function mergeCoverageStatus(current, updatedList) {
+  if (!Array.isArray(current) || !Array.isArray(updatedList)) return current;
+  const sameName = (a, b) => String(a?.nome ?? "").trim() === String(b?.nome ?? "").trim();
+  const byIndex = current.length === updatedList.length && current.every((p, i) => sameName(p, updatedList[i]));
+  return current.map((p, i) => {
+    const updated = byIndex ? updatedList[i] : updatedList.find((r) => sameName(r, p));
+    return updated ? { ...p, fora: updated.fora } : p;
+  });
+}
+
 async function handleIrripumpDrawClick(event) {
   if (!AppState.jobId) {
     mostrarMensagem(t("messages.errors.session_not_started_for_draw"), "erro");
@@ -209,15 +224,15 @@ function handlePivotDrawMouseMove(event) {
 async function finalizeCircularPivot(center, edge) {
   mostrarLoader(true);
   try {
-    const requestPayload = {
-      job_id: AppState.jobId,
-      center: [center.lat, center.lng],
-      pivos_atuais: AppState.lastPivosDataDrawn,
-      language: localStorage.getItem("preferredLanguage") || "pt-br"
-    };
+    // Nome calculado aqui mesmo (igual ao setorial/pac-man). Antes ia uma
+    // chamada ao servidor só pra isso, enviando TODOS os pivôs com seus
+    // contornos — uma ida e volta a mais pra cada pivô desenhado.
     const radius = center.distanceTo(edge);
     const newPivot = {
-      ...(await generatePivotInCircle(requestPayload)).novo_pivo,
+      nome: `${t("entity_names.pivot")} ${getNextPivotNumber()}`,
+      lat: center.lat,
+      lon: center.lng,
+      type: "pivo",
       fora: true,
       raio: radius,
       circle_center_lat: center.lat,
@@ -307,10 +322,16 @@ function finishPivotDrawConfirmation(isModeStillActive, toggleModeFn, stillActiv
   }, 2500);
 }
 
+// Cada reavaliação "pega uma senha": se duas estiverem no ar (liga/desliga
+// rápido de cobertura), só a resposta da ÚLTIMA pedida é aplicada. Antes uma
+// resposta atrasada podia sobrescrever o resultado mais novo.
+let reevaluateRequestSeq = 0;
+
 async function reavaliarPivosViaAPI() {
   if (!AppState.jobId || AppState.lastPivosDataDrawn.length === 0 && AppState.lastBombasDataDrawn.length === 0) return;
 
-  let pivos = AppState.lastPivosDataDrawn.map((p) => ({
+  const mySeq = ++reevaluateRequestSeq;
+  const pivos = AppState.lastPivosDataDrawn.map((p) => ({
     nome: p.nome,
     lat: p.lat,
     lon: p.lon,
@@ -323,12 +344,6 @@ async function reavaliarPivosViaAPI() {
     lon: b.lon,
     type: "bomba"
   }));
-
-  if (pivos.length === 0 && bombas.length > 0) {
-    console.warn("Workaround: Enviando a primeira bomba como 'pivô' para forçar o processamento do backend.");
-    const fakesPivo = { ...bombas[0], type: "pivo" };
-    pivos.push(fakesPivo);
-  }
 
   const overlays = [];
   const signalSources = [];
@@ -372,6 +387,7 @@ async function reavaliarPivosViaAPI() {
       signal_sources: signalSources
     };
     const result = await reevaluatePivots(requestPayload);
+    if (mySeq !== reevaluateRequestSeq) return; // já existe um pedido mais novo
 
     // Alguma imagem de estudo não existe mais no servidor (reiniciou,
     // limpeza...): o resultado viria com tudo "sem sinal" mesmo debaixo do
@@ -383,10 +399,7 @@ async function reavaliarPivosViaAPI() {
     }
 
     if (result.pivos) {
-      AppState.lastPivosDataDrawn = AppState.lastPivosDataDrawn.map((p) => {
-        const updated = result.pivos.find((r) => r.nome.trim() === p.nome.trim());
-        return updated ? { ...p, fora: updated.fora } : p;
-      });
+      AppState.lastPivosDataDrawn = mergeCoverageStatus(AppState.lastPivosDataDrawn, result.pivos);
       // No mobile, se a edição estiver ligada, redesenha tudo como
       // editável em vez do modo "plano" — senão essa chamada (que
       // roda toda vez que reavalia a cobertura, inclusive logo
@@ -409,6 +422,7 @@ async function reavaliarPivosViaAPI() {
 
     atualizarPainelDados();
   } catch (err) {
+    if (mySeq !== reevaluateRequestSeq) return;
     console.error("Erro ao reavaliar cobertura via API:", err);
     mostrarMensagem(t("messages.errors.reevaluate_fail", { error: err.message }), "erro");
   }

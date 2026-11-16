@@ -61,6 +61,21 @@ def _safe_rf_metrics(txw_watts: float, txg_dbi: float) -> Tuple[str, str]:
     return "N/A", "N/A"
 
 
+# O parser e o front SEMPRE gravam os círculos como "Ciclo <nome do pivô>"
+# (em português, é um identificador interno). O prefixo traduzido também é
+# aceito, por segurança.
+INTERNAL_CYCLE_PREFIX = "Ciclo"
+
+
+def _split_cycle_name(nome_ciclo: str, t: Callable) -> Tuple[bool, str]:
+    """Separa o prefixo de ciclo do nome do pivô. Devolve (tinha_prefixo, nome_do_pivo)."""
+    nome = (nome_ciclo or "").strip()
+    for prefixo in (INTERNAL_CYCLE_PREFIX, t("kml.prefixes.cycle")):
+        if prefixo and nome.lower().startswith(prefixo.lower() + " "):
+            return True, nome[len(prefixo):].strip()
+    return False, nome
+
+
 # ---------------------------------------------------------------------------
 # Geometry helpers
 # ---------------------------------------------------------------------------
@@ -280,7 +295,11 @@ def _add_repeaters(
         folder.style.liststyle.itemicon.href = TORRE_ICON_NAME
         sub = folder.newfolder(name=sub_nome)
 
-        lat, lon = (s + n) / 2.0, (w + e) / 2.0
+        # Posição real da repetidora quando o front envia; o centro da imagem
+        # é só aproximado (arredondamento de pixel da CloudRF).
+        lat, lon = item.get("lat"), item.get("lon")
+        if not (isinstance(lat, (int, float)) and isinstance(lon, (int, float))):
+            lat, lon = (s + n) / 2.0, (w + e) / 2.0
 
         pnt = sub.newpoint(name=nome_formatado, coords=[(lon, lat)])
         pnt.description = _create_html_description_table(
@@ -351,7 +370,7 @@ def _add_secondary_folders(doc, pivos, ciclos, bombas, style, t: Callable):
         logger.info("Exporting %d circular pivot areas.", len(ciclos))
         for ciclo_data in ciclos:
             nome_ciclo_original = ciclo_data.get("nome_original_circulo", "")
-            nome_pivo_associado = nome_ciclo_original.replace(t("kml.prefixes.cycle"), "").strip()
+            tinha_prefixo, nome_pivo_associado = _split_cycle_name(nome_ciclo_original, t)
 
             if nome_pivo_associado in nomes_pivos_manuais:
                 logger.info(" -> Skipping circle for '%s' (already has sector/pacman).", nome_pivo_associado)
@@ -361,7 +380,10 @@ def _add_secondary_folders(doc, pivos, ciclos, bombas, style, t: Callable):
             if coords and len(coords) > 2:
                 if f_areas is None:
                     f_areas = doc.newfolder(name=t("kml.folders.pivot_areas"))
-                nome_area = nome_ciclo_original.replace(t("kml.prefixes.cycle"), t("kml.prefixes.area")).strip()
+                nome_area = (
+                    f'{t("kml.prefixes.area")} {nome_pivo_associado}'.strip()
+                    if tinha_prefixo else nome_ciclo_original.strip()
+                )
                 pol = f_areas.newpolygon(name=nome_area)
                 pol.outerboundaryis = [(lon, lat, 0) for lat, lon in coords]
                 pol.style.polystyle.fill = 0

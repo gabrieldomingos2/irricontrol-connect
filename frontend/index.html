@@ -49,17 +49,12 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H"
         crossorigin="anonymous" />
-  <!-- Chart.js -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js"
-          integrity="sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0"
-          crossorigin="anonymous" defer></script>
+  <!-- Chart.js e Mapbox GL JS: carregados sob demanda por assets/js/3d_analysis.js
+       (só quando a análise 3D é aberta), para não pesar a tela de login. -->
   <!-- Mapbox (3D) -->
   <link href="https://api.mapbox.com/mapbox-gl-js/v3.34.1/mapbox-gl.css" rel="stylesheet"
         integrity="sha384-QWCpuitI3tz8lJHSbcFQpEAx5BkQcYir4RLGZBb8zOIH0es6XDO8Kv6Gat+wOJRN"
         crossorigin="anonymous" />
-  <script src="https://api.mapbox.com/mapbox-gl-js/v3.34.1/mapbox-gl.js"
-          integrity="sha384-bRGpP2/mvLNdh4nRXgIf97xnGmUJRpB58iFa5NaGLEFu8v+0T/Bc0c+iX+AvMgVP"
-          crossorigin="anonymous" defer></script>
 
   <!-- ===========================
       CSS DA APLICAÇÃO
@@ -488,7 +483,7 @@
         <div class="rep-field">
           <label for="altura-antena-rep" class="text-xs text-white/60 mb-1 block" data-i18n="ui.labels.tx_height_short">Altura Tx</label>
           <div class="rep-input-wrap">
-            <input id="altura-antena-rep" type="number" value="5" class="w-full h-8 px-2 rounded-lg border border-white/20 bg-[#060B10]/40 text-white text-sm focus:outline-none focus:ring-1 focus:ring-green-500 transition mb-3" />
+            <input id="altura-antena-rep" type="number" min="0.1" max="300" step="0.1" inputmode="decimal" value="5" class="w-full h-8 px-2 rounded-lg border border-white/20 bg-[#060B10]/40 text-white text-sm focus:outline-none focus:ring-1 focus:ring-green-500 transition mb-3" />
             <span class="rep-unit" aria-hidden="true">m</span>
           </div>
         </div>
@@ -496,7 +491,7 @@
         <div class="rep-field">
           <label for="altura-receiver-rep" class="text-xs text-white/60 mb-1 block" data-i18n="ui.labels.rx_height_short">Altura Rx</label>
           <div class="rep-input-wrap">
-            <input id="altura-receiver-rep" type="number" value="3" class="w-full h-8 px-2 rounded-lg border border-white/20 bg-[#060B10]/40 text-white text-sm focus:outline-none focus:ring-1 focus:ring-green-500 transition mb-3" />
+            <input id="altura-receiver-rep" type="number" min="0.1" max="300" step="0.1" inputmode="decimal" value="3" class="w-full h-8 px-2 rounded-lg border border-white/20 bg-[#060B10]/40 text-white text-sm focus:outline-none focus:ring-1 focus:ring-green-500 transition mb-3" />
             <span class="rep-unit" aria-hidden="true">m</span>
           </div>
         </div>
@@ -801,7 +796,7 @@
   </div>
 
     <!-- Login controller (overlay + auth) - precisa vir ANTES do api.js -->
-  <script src="assets/js/auth.js?v=2"></script>
+  <script src="assets/js/auth.js?v=3"></script>
 <!-- =========================================
       SCRIPTS (ORDEM IMPORTA)
       ========================================= -->
@@ -812,7 +807,7 @@
   <!-- Módulos da aplicação (bundle único, gerado por npm run build:js -->
   <!-- a partir dos arquivos individuais em assets/js/ - ordem definida  -->
   <!-- em scripts/build-js.mjs) -->
-  <script src="dist/app.bundle.js?v=25" defer></script>
+  <script src="dist/app.bundle.js?v=26" defer></script>
 
   <!-- Drawer da sidebar no layout mobile (independente do bundle) -->
   <script src="assets/js/mobile.js?v=21" defer></script>

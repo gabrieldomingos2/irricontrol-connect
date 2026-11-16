@@ -11,10 +11,8 @@ python-dotenv==1.2.4
 # HTTP clients
 httpx[http2]==0.28.1
 anyio>=4.0,<5
-requests==2.34.2
 
 # Geospatial / signal analysis
-rasterio>=1.5.0,<1.6
 numpy>=2.5,<2.6
 scipy>=1.18,<1.19
 shapely==2.2.0

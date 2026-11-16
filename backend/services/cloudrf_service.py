@@ -5,6 +5,8 @@ import hashlib
 import importlib.util
 import json
 import logging
+import os
+import uuid
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -101,6 +103,34 @@ def save_bounds(bounds: list, local_image_path: Path) -> None:
         logger.error("  -> Error saving bounds to %s: %s", json_path, e, exc_info=True)
 
 
+def _num(value: float) -> float | int:
+    """12.0 -> 12 (int); 12.5 -> 12.5. Mantém payload/nomes de arquivo iguais aos de antes para alturas inteiras."""
+    v = round(float(value), 2)
+    return int(v) if v == int(v) else v
+
+
+# Uma trava por chave de cache: dois pedidos IGUAIS ao mesmo tempo (duplo
+# clique, duas abas) faziam duas simulações pagas na CloudRF. Agora o segundo
+# espera o primeiro e reaproveita o resultado.
+_sim_locks: Dict[str, asyncio.Lock] = {}
+
+
+def _read_cache_entry(cache_file_path: Path) -> Optional[dict]:
+    """Lê uma entrada do cache; None se não existe, está corrompida ou perdeu os arquivos."""
+    if not cache_file_path.exists():
+        return None
+    try:
+        with open(cache_file_path, "r", encoding="utf-8") as f:
+            cached = json.load(f)
+        imgp = Path(cached["imagem_local_path"])
+        if imgp.exists() and imgp.with_suffix(".json").exists():
+            return cached
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    logger.warning("CACHE corrompido ou incompleto (%s). Re-simulando.", cache_file_path.name)
+    return None
+
+
 async def download_image(url: str, local_image_path: Path) -> None:
     """Baixa a imagem da CloudRF e grava no caminho local (com retry)."""
     logger.info("  -> Downloading image: %s", url)
@@ -111,14 +141,20 @@ async def download_image(url: str, local_image_path: Path) -> None:
             headers={"Accept": "image/png, image/*;q=0.8,*/*;q=0.5"}
         )
         resp.raise_for_status()
-        with open(local_image_path, "wb") as f:
-            f.write(resp.content)
+        # Grava num temporário e troca no final: ninguém lê um PNG pela metade.
+        tmp_path = local_image_path.with_name(f"{local_image_path.name}.{uuid.uuid4().hex}.part")
+        try:
+            with open(tmp_path, "wb") as f:
+                f.write(resp.content)
+            os.replace(tmp_path, local_image_path)
+        finally:
+            tmp_path.unlink(missing_ok=True)
     logger.info("  -> Image saved to: %s", local_image_path)
 
 
 # ----------------- Payload CloudRF -----------------
 
-def _build_cloudrf_payload(tpl: Any, lat: float, lon: float, altura: int, receiver_alt: float) -> dict:
+def _build_cloudrf_payload(tpl: Any, lat: float, lon: float, altura: float, receiver_alt: float) -> dict:
     """
     Monta o payload para o endpoint /area da CloudRF.
     Tudo “linha a linha” para facilitar auditoria.
@@ -137,7 +173,7 @@ def _build_cloudrf_payload(tpl: Any, lat: float, lon: float, altura: int, receiv
         "transmitter": {
             "lat": float(lat),
             "lon": float(lon),
-            "alt": int(altura),               # altura TX (m)
+            "alt": _num(altura),              # altura TX (m)
             "frq": tpl.frq,                   # frequência (MHz)
             "txw": tpl.transmitter.txw,       # potência (W)
             "bwi": tpl.transmitter.bwi,       # largura de banda (MHz)
@@ -210,7 +246,7 @@ def _build_cloudrf_payload(tpl: Any, lat: float, lon: float, altura: int, receiv
 async def run_cloudrf_simulation(
     lat: float,
     lon: float,
-    altura: int,
+    altura: float,
     altura_receiver: Optional[float],
     template_id: str,
     is_repeater: bool = False
@@ -220,7 +256,8 @@ async def run_cloudrf_simulation(
     O cache é canônico (independente de job_id).
     """
     tpl = settings.obter_template(template_id)
-    rx_alt = altura_receiver if altura_receiver is not None else tpl.receiver.alt
+    altura = _num(altura)
+    rx_alt = _num(altura_receiver if altura_receiver is not None else tpl.receiver.alt)
 
     # Os parâmetros do template entram na chave: se alguém mudar rxs/txw/
     # ganho/cores em templates.py, o cache antigo (com o valor velho) deixa
@@ -237,32 +274,34 @@ async def run_cloudrf_simulation(
     except Exception:
         pass
 
-    if cache_file_path.exists():
-        logger.info("CACHE HIT: %s", cache_hash[:12])
-        with open(cache_file_path, "r", encoding="utf-8") as f:
-            cached = json.load(f)
-        imgp = Path(cached["imagem_local_path"])
-        if imgp.exists() and imgp.with_suffix(".json").exists():
-            return cached
-        logger.warning("CACHE corrompido (arquivos ausentes). Re-simulando.")
-
-    return await _perform_simulation_and_save_to_cache(
-        lat, lon, altura, rx_alt, template_id, is_repeater, tpl, cache_file_path
-    )
+    lock = _sim_locks.setdefault(cache_hash, asyncio.Lock())
+    try:
+        async with lock:
+            cached = _read_cache_entry(cache_file_path)
+            if cached is not None:
+                logger.info("CACHE HIT: %s", cache_hash[:12])
+                return cached
+            return await _perform_simulation_and_save_to_cache(
+                lat, lon, altura, rx_alt, template_id, is_repeater, tpl, cache_file_path, tpl_fingerprint
+            )
+    finally:
+        if not lock.locked():
+            _sim_locks.pop(cache_hash, None)
 
 
 async def _perform_simulation_and_save_to_cache(
     lat: float,
     lon: float,
-    altura: int,
+    altura: float,
     receiver_alt: float,
     template_id: str,
     is_repeater: bool,
     tpl: Any,
-    cache_file_path: Path
+    cache_file_path: Path,
+    tpl_fingerprint: str = "",
 ) -> dict:
     logger.info(
-        "CACHE MISS: Simulação CloudRF (tpl=%s, lat=%.6f, lon=%.6f, alt=%dm, rx=%.2f)",
+        "CACHE MISS: Simulação CloudRF (tpl=%s, lat=%.6f, lon=%.6f, alt=%sm, rx=%.2f)",
         tpl.id, lat, lon, altura, receiver_alt
     )
 
@@ -301,7 +340,15 @@ async def _perform_simulation_and_save_to_cache(
     lat_str, lon_str = format_coord(lat), format_coord(lon)
     prefix = "repetidora" if is_repeater else "principal"
     template_name_safe = tpl.id.lower().replace(" ", "_")
-    imagem_filename = f"{prefix}_{template_name_safe}_tx{altura}m_rx{receiver_alt:.1f}m_lat{lat_str}_lon{lon_str}.png"
+    # O "cfg" (impressão digital dos parâmetros do template) entra no nome: a
+    # imagem é servida com cache "immutable" no navegador, então mudar um
+    # parâmetro do template precisa gerar um arquivo com OUTRO nome.
+    altura_str = str(altura).replace(".", "_")
+    cfg_suffix = f"_cfg{tpl_fingerprint[:8]}" if tpl_fingerprint else ""
+    imagem_filename = (
+        f"{prefix}_{template_name_safe}_tx{altura_str}m_rx{receiver_alt:.1f}m"
+        f"_lat{lat_str}_lon{lon_str}{cfg_suffix}.png"
+    )
     local_img = settings.SIMULATIONS_CACHE_PATH / imagem_filename
 
     # Baixar imagem e salvar bounds
@@ -314,8 +361,13 @@ async def _perform_simulation_and_save_to_cache(
         "imagem_filename": imagem_filename,
         "bounds": bounds,
     }
-    with open(cache_file_path, "w", encoding="utf-8") as f:
-        json.dump(cached, f, indent=4)
+    tmp_cache = cache_file_path.with_name(f"{cache_file_path.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        with open(tmp_cache, "w", encoding="utf-8") as f:
+            json.dump(cached, f, indent=4)
+        os.replace(tmp_cache, cache_file_path)
+    finally:
+        tmp_cache.unlink(missing_ok=True)
     logger.info(" -> Result saved to cache: %s", cache_file_path.name)
 
     return cached

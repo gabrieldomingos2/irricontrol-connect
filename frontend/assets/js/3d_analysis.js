@@ -8,6 +8,44 @@ window.Analysis3D = (() => {
   const receiverHeightValueEl = document.getElementById("receiver-height-value-vertical") || document.getElementById("receiver-height-value");
   const closeModalBtn = document.getElementById("close-3d-modal-btn");
 
+  // Chart.js e Mapbox GL (bem pesados) só são baixados quando a análise 3D é
+  // aberta pela primeira vez — antes eram carregados já na tela de login.
+  // Mesmas versões e hashes (SRI) que estavam no index.html.
+  const LAZY_LIBS = [
+    {
+      isLoaded: () => typeof window.Chart != "undefined",
+      src: "https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js",
+      integrity: "sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0"
+    },
+    {
+      isLoaded: () => typeof window.mapboxgl != "undefined",
+      src: "https://api.mapbox.com/mapbox-gl-js/v3.34.1/mapbox-gl.js",
+      integrity: "sha384-bRGpP2/mvLNdh4nRXgIf97xnGmUJRpB58iFa5NaGLEFu8v+0T/Bc0c+iX+AvMgVP"
+    }
+  ];
+  const lazyLibPromises = {};
+
+  function loadLazyLib(lib) {
+    if (lib.isLoaded()) return Promise.resolve();
+    return lazyLibPromises[lib.src] || (lazyLibPromises[lib.src] = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = lib.src;
+      script.integrity = lib.integrity;
+      script.crossOrigin = "anonymous";
+      script.onload = () => resolve();
+      script.onerror = () => {
+        delete lazyLibPromises[lib.src]; // permite tentar de novo na próxima abertura
+        script.remove();
+        reject(new Error(`Falha ao carregar ${lib.src}`));
+      };
+      document.head.appendChild(script);
+    }));
+  }
+
+  function ensure3dLibs() {
+    return Promise.all(LAZY_LIBS.map(loadLazyLib));
+  }
+
   let mapboxMap;
   let profileChart;
   let elevationProfile = [];
@@ -234,7 +272,11 @@ window.Analysis3D = (() => {
     modalEl.classList.remove("hidden");
 
     const losLine = computeLosLine(towerHeight);
-    setTimeout(() => {
+    const openedProfile = elevationProfile;
+    ensure3dLibs().then(() => {
+      // Fechou o modal (ou abriu outro perfil) enquanto as bibliotecas baixavam.
+      if (modalEl.classList.contains("hidden") || openedProfile !== elevationProfile) return;
+      mapboxMap && (mapboxMap.remove(), mapboxMap = null);
       if (window.MAPBOX_ACCESS_TOKEN) {
         initMapboxScene(elevationProfile, losLine, context);
       } else {
@@ -242,7 +284,10 @@ window.Analysis3D = (() => {
         typeof mostrarMensagem == "function" && mostrarMensagem(t("messages.errors.mapbox_token_unavailable"), "erro");
       }
       renderProfileChart(losLine);
-    }, 50);
+    }).catch((err) => {
+      console.error("Falha ao carregar as bibliotecas da análise 3D:", err);
+      typeof mostrarMensagem == "function" && mostrarMensagem(t("messages.errors.generic_error", { error: err.message }), "erro");
+    });
 
     towerHeightSlider && (towerHeightSlider.value = towerHeight);
     towerHeightValueEl && (towerHeightValueEl.textContent = `${towerHeight} m`);

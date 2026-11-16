@@ -320,12 +320,21 @@ function drawCoverageOverlaysOntoCanvas(ctx) {
     const bounds = overlay.getBounds?.();
     if (!imageEl || !bounds || !imageEl.complete || !imageEl.naturalWidth) return;
 
+    // Respeita o que está na tela: estudo oculto (olho desligado = opacidade 0)
+    // não entra no mapa do PDF, e o controle de opacidade vale também aqui.
+    // Antes todo overlay era desenhado 100% opaco, mesmo os ocultos.
+    const opacity = Number(overlay.options?.opacity ?? 1);
+    if (!map.hasLayer(overlay) || !(opacity > 0)) return;
+
     const nw = map.latLngToContainerPoint(bounds.getNorthWest());
     const se = map.latLngToContainerPoint(bounds.getSouthEast());
 
+    ctx.save();
     try {
+      ctx.globalAlpha = Math.min(1, opacity);
       ctx.drawImage(imageEl, nw.x, nw.y, se.x - nw.x, se.y - nw.y);
     } catch {}
+    ctx.restore();
   });
 }
 
@@ -392,6 +401,8 @@ function drawEntitiesOntoCanvas(ctx, icons) {
   }
 
   (AppState.repetidoras || []).forEach((rep) => {
+    // Mesma regra da tabela do PDF: repetidora com cobertura oculta fica de fora.
+    if (typeof isCoverageVisible == "function" && !isCoverageVisible(rep)) return;
     const point = map.latLngToContainerPoint([rep.lat, rep.lon]);
     _drawSnapshotIcon(ctx, icons.torre, point);
     _drawSnapshotLabel(ctx, getFormattedAntennaOrRepeaterName(rep), point.x, point.y + 4);
@@ -415,12 +426,19 @@ async function captureMapSnapshot() {
     const ctx = canvas.getContext("2d");
     const icons = await _getSnapshotIcons();
 
+    // JPEG não tem transparência: fundo sólido onde não houver tile.
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, width, height);
+
     drawTileLayersOntoCanvas(ctx);
     drawCoverageOverlaysOntoCanvas(ctx);
     drawPivotShapesOntoCanvas(ctx);
     drawEntitiesOntoCanvas(ctx, icons);
 
-    return canvas.toDataURL("image/png");
+    // JPEG em vez de PNG: foto de satélite em PNG dá vários MB em base64 só
+    // pra subir pro servidor; em JPEG fica várias vezes menor, sem diferença
+    // visível no relatório.
+    return canvas.toDataURL("image/jpeg", 0.9);
   } catch (err) {
     console.error("Falha ao capturar snapshot do mapa:", err);
     return null;

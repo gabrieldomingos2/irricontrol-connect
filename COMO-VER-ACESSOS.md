@@ -58,7 +58,7 @@ Os dados ficam no arquivo `backend/arquivos/access_log.db` (SQLite).
 - As datas estão em **UTC** (3 horas a mais que o horário de Brasília).
 - **Render zera o histórico a cada deploy** (o disco é apagado). Localmente o
   histórico fica guardado para sempre.
-- A localização é **aproximada** (baseada no IP, via ip-api.com). Mostra a cidade
+- A localização é **aproximada** (baseada no IP, via ipwho.is). Mostra a cidade
   do provedor de internet, não o endereço exato da pessoa.
 - Como todo mundo usa a mesma senha, não dá para saber *quem* é cada pessoa —
   só diferencia por IP/local. Se um dia precisar saber por nome, o caminho é

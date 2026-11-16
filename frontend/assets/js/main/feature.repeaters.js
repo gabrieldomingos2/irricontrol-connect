@@ -46,14 +46,12 @@ async function startMainSimulation(candidate) {
   mostrarLoader(true);
   map?.closePopup();
 
+  // O estudo anterior só é removido DEPOIS que a nova simulação deu certo.
+  // Antes ele era apagado primeiro: se a CloudRF falhasse ao reconfigurar a
+  // torre, o usuário perdia o estudo que já estava pronto.
+  let previousStudyReplaced = false;
+
   try {
-    if (AppState.antenaGlobal) {
-      AppState.antenaGlobal.overlay && map.removeLayer(AppState.antenaGlobal.overlay);
-      AppState.antenaGlobal.label && map.removeLayer(AppState.antenaGlobal.label);
-      AppState.overlaysVisiveis = AppState.overlaysVisiveis.filter((o) => o !== AppState.antenaGlobal.overlay);
-      AppState.marcadoresLegenda = AppState.marcadoresLegenda.filter((l) => l !== AppState.antenaGlobal.label);
-    }
-    AppState.marcadorAntena && map.removeLayer(AppState.marcadorAntena);
     AppState.templateSelecionado = document.getElementById("template-modelo").value;
 
     const pivosAtuais = (AppState.lastPivosDataDrawn || []).map((p) => ({
@@ -68,15 +66,31 @@ async function startMainSimulation(candidate) {
       lon: b.lon,
       type: "bomba"
     }));
+    // Só os campos que o backend usa. Não dá mais pra espalhar "...candidate":
+    // ao reconfigurar, ele carrega o overlay/rótulo do estudo atual, que agora
+    // continuam no mapa durante a chamada (e camada do Leaflet não vira JSON).
     const requestPayload = {
       job_id: AppState.jobId,
-      ...candidate,
+      nome: candidate.nome,
+      lat: candidate.lat,
+      lon: candidate.lon,
+      altura: candidate.altura,
+      altura_receiver: candidate.altura_receiver,
       pivos_atuais: pivosAtuais,
       bombas_atuais: bombasAtuais,
       template: AppState.templateSelecionado
     };
 
     const result = await simulateSignal(requestPayload);
+
+    if (AppState.antenaGlobal) {
+      AppState.antenaGlobal.overlay && map.removeLayer(AppState.antenaGlobal.overlay);
+      AppState.antenaGlobal.label && map.removeLayer(AppState.antenaGlobal.label);
+      AppState.overlaysVisiveis = AppState.overlaysVisiveis.filter((o) => o !== AppState.antenaGlobal.overlay);
+      AppState.marcadoresLegenda = AppState.marcadoresLegenda.filter((l) => l !== AppState.antenaGlobal.label);
+    }
+    AppState.marcadorAntena && map.removeLayer(AppState.marcadorAntena);
+    previousStudyReplaced = true;
 
     if (AppState.antenaCandidatesLayerGroup) {
       const candidateId = `candidate-${candidate.nome}-${candidate.lat}`;
@@ -140,10 +154,7 @@ async function startMainSimulation(candidate) {
     addAntenaAoPainel(AppState.antenaGlobal);
 
     if (result.pivos) {
-      AppState.lastPivosDataDrawn = AppState.lastPivosDataDrawn.map((p) => {
-        const updated = result.pivos.find((r) => r.nome.trim() === p.nome.trim());
-        return updated ? { ...p, fora: updated.fora } : p;
-      });
+      AppState.lastPivosDataDrawn = mergeCoverageStatus(AppState.lastPivosDataDrawn, result.pivos);
       drawPivos(AppState.lastPivosDataDrawn, false);
     }
 
@@ -164,7 +175,8 @@ async function startMainSimulation(candidate) {
   } catch (err) {
     console.error("Erro ao simular sinal:", err);
     mostrarMensagem(t("messages.errors.simulation_fail", { error: err.message }), "erro");
-    AppState.antenaGlobal = null;
+    // Falhou antes de trocar: o estudo anterior (se havia) continua valendo.
+    previousStudyReplaced && (AppState.antenaGlobal = null);
   } finally {
     mostrarLoader(false);
   }
@@ -292,6 +304,14 @@ async function handleMapClick(event) {
   alturaReceiverInput && (alturaReceiverInput.value = 3);
 }
 
+// Altura válida para simular: número, maior que 0 e até 300 m (mesmo limite
+// do backend). Campo vazio vira NaN e antes ia pro servidor como "null".
+const MAX_SIM_HEIGHT_METERS = 300;
+
+function isValidSimHeight(value) {
+  return Number.isFinite(value) && value > 0 && value <= MAX_SIM_HEIGHT_METERS;
+}
+
 // Repetidora "em cima do pivô": clique no ponto do pivô ou a até 60 m do
 // centro de algum pivô (o clique raramente cai exatamente no centro).
 const PIVOT_CENTER_SNAP_METERS = 60;
@@ -310,6 +330,10 @@ async function handleConfirmRepetidoraClick() {
 
   const alturaAntena = parseFloat(document.getElementById("altura-antena-rep").value);
   const alturaReceiver = parseFloat(document.getElementById("altura-receiver-rep").value);
+  if (!isValidSimHeight(alturaAntena) || !isValidSimHeight(alturaReceiver)) {
+    mostrarMensagem(t("messages.errors.invalid_height"), "erro");
+    return;
+  }
   AppState.templateSelecionado = document.getElementById("template-modelo").value;
   mostrarLoader(true);
 
@@ -616,6 +640,8 @@ async function handleDownloadActivePngsClick() {
     const isVisible = !visibilityBtn || visibilityBtn.getAttribute("data-visible") === "true";
     isVisible && rep.imagem_filename && repetidorasData.push({
       imagem: rep.imagem_filename,
+      lat: rep.lat,
+      lon: rep.lon,
       altura: rep.altura,
       sobre_pivo: rep.sobre_pivo,
       nome: rep.is_from_kmz || rep.nome_manual ? rep.nome : null,

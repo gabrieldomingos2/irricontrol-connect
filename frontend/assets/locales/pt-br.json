@@ -222,6 +222,7 @@
         "select_kmz": "Selecione um arquivo KMZ primeiro.",
         "kmz_load_fail": "Falha ao carregar KMZ: {error}",
         "invalid_data_or_session": "Dados inválidos ou sessão não iniciada. Reinicie a aplicação.",
+        "invalid_height": "Informe alturas válidas (maiores que 0 e até 300 m).",
         "simulation_fail": "Falha na simulação: {error}",
         "run_study_first": "Execute primeiro um estudo de cobertura.",
         "select_uncovered_pivot": "Selecione um pivô sem cobertura (vermelho).",

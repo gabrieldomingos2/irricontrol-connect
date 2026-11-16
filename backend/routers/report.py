@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import uuid
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -186,7 +187,11 @@ async def export_bundle_endpoint(
             bombas_data=payload.bombas_data,
             repetidoras_data=payload.repetidoras_data_kmz,
         )
-        kmz_path, kmz_filename = await run_in_threadpool(build_kmz_file, kmz_payload)
+        try:
+            kmz_path, kmz_filename = await run_in_threadpool(build_kmz_file, kmz_payload)
+        except Exception:
+            pdf_path.unlink(missing_ok=True)  # não deixa o PDF órfão se o KMZ falhar
+            raise
 
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         t = i18n_service.get_translator(payload.language)
@@ -195,14 +200,19 @@ async def export_bundle_endpoint(
         nome_zip_final = f"{filename_prefix}_{timestamp}.zip"
 
         job_input_dir = settings.ARQUIVOS_DIR_PATH / job_id
-        caminho_zip_final = job_input_dir / nome_zip_final
+        caminho_zip_final = job_input_dir / f"bundle_{uuid.uuid4().hex}.zip"
 
         def _build_zip_sync() -> None:
             with zipfile.ZipFile(str(caminho_zip_final), "w", zipfile.ZIP_DEFLATED) as bundle_zip:
                 bundle_zip.write(str(pdf_path), pdf_filename)
                 bundle_zip.write(str(kmz_path), kmz_filename)
 
-        await run_in_threadpool(_build_zip_sync)
+        try:
+            await run_in_threadpool(_build_zip_sync)
+        except Exception:
+            for leftover in (pdf_path, kmz_path, caminho_zip_final):
+                leftover.unlink(missing_ok=True)
+            raise
 
         background_tasks.add_task(pdf_path.unlink, missing_ok=True)
         background_tasks.add_task(kmz_path.unlink, missing_ok=True)
