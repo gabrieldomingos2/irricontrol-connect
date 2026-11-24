@@ -273,12 +273,12 @@ function atualizarPainelDados() {
   foraCoberturaStatEl && foraCoberturaStatEl.classList.toggle("is-zero", foraCobertura === 0);
   totalBombasValueEl && (totalBombasValueEl.textContent = bombas.length);
 
-  // Rede de rádio, contada a partir da lista do painel "Repetidoras" (visíveis ou não):
-  // Central = antena principal (#antena-item); Repetidoras = os demais itens.
+  // Rede de rádio: toda repetidora conta como repetidora (inclusive a 1ª
+  // simulada). Só vira central se o usuário escolher "Central" no menu.
   const totalCentralEl = document.getElementById("total-central");
   const totalRepetidorasEl = document.getElementById("total-repetidoras");
-  const totalCentral = document.querySelectorAll("#lista-repetidoras > #antena-item").length;
-  const totalRepetidoras = document.querySelectorAll("#lista-repetidoras > .rep-item:not(#antena-item)").length;
+  const { centrais: totalCentral, repetidoras: totalRepetidoras } =
+    typeof countRadioNetwork == "function" ? countRadioNetwork() : { centrais: 0, repetidoras: 0 };
   totalCentralEl && (totalCentralEl.textContent = totalCentral);
   totalRepetidorasEl && (totalRepetidorasEl.textContent = totalRepetidoras);
 }
@@ -722,4 +722,4 @@ window.removeDrawingTooltip = removeDrawingTooltip;
 window.ensureAppState = ensureAppState;
 window.showOverlay = showOverlay;
 window.hideOverlay = hideOverlay;
-window.toggleTemplateOverrideShortcut = toggleTemplateOverrideShortcut;
+window.toggleTemplateOverrideShortcut = toggleTemplateOverrideShortcut;

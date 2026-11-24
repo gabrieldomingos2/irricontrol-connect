@@ -202,7 +202,9 @@ class PDFReportGenerator:
         elif is_central_table:
             name = _get_formatted_entity_name_for_backend(item, False, self.t, for_pdf=True)
         elif title_label == self.t("ui.labels.repeaters"):
-            name = _get_formatted_entity_name_for_backend(item, False, self.t, for_pdf=True)
+            name = _get_formatted_entity_name_for_backend(
+                item, bool(item.get("is_main_antenna")), self.t, for_pdf=True
+            )
 
         coords = f"Lat: {_fmt_coord(item.get('lat'))}, Lon: {_fmt_coord(item.get('lon'))}"
 
@@ -363,7 +365,8 @@ class PDFReportGenerator:
             self.add_text_line(self.t("ui.labels.total_pivots"), total_pivos)
             self.add_text_line(self.t("ui.labels.out_of_coverage"), fora_cobertura)
             self.add_text_line(self.t("ui.labels.total_repeaters"), total_repetidoras)
-            self.add_text_line(self.t("ui.labels.central_count"), total_centrais)
+            # Projeto sem central: mostra "-" em vez de 0.
+            self.add_text_line(self.t("ui.labels.central_count"), total_centrais or "-")
             self.add_text_line(self.t("ui.labels.pump_houses"), len(bombas_data))
             self.pdf.ln(3)
 
@@ -391,6 +394,12 @@ class PDFReportGenerator:
                 rep for rep in repetidoras_data
                 if rep.get("type") not in ["central", "central_repeater_combined"]
             ]
+            # 1ª repetidora simulada (antena principal): é repetidora por padrão
+            # e entra na tabela de repetidoras com o nome dela ("Repetidora 1").
+            if antena_principal_data and antena_principal_data.get("type") not in ["central", "central_repeater_combined"]:
+                rc = dict(antena_principal_data)
+                rc["is_main_antenna"] = True
+                all_repeaters.append(rc)
             if antena_principal_data and antena_principal_data.get("type") == "central_repeater_combined":
                 rc = dict(antena_principal_data)
                 rc["type"] = "default"
@@ -400,7 +409,7 @@ class PDFReportGenerator:
                     rc = dict(rep)
                     rc["type"] = "default"
                     all_repeaters.append(rc)
-            all_repeaters.sort(key=lambda x: str(x.get("nome", "")))
+            all_repeaters.sort(key=lambda x: (not x.get("is_main_antenna", False), str(x.get("nome", ""))))
             if all_repeaters:
                 self.add_equipment_table(self.t("ui.labels.repeaters"), all_repeaters)
 

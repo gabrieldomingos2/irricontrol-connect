@@ -147,35 +147,31 @@ def _get_formatted_entity_name_for_backend(
     entity_type = entity_data.get("type")
     nome_original = entity_data.get("nome")
 
-    if is_main_antenna:
-        if entity_type == "central":
-            return f"{t('entity_names.central')} - {altura_str}"
-        elif entity_type == "central_repeater_combined":
-            if for_pdf:
-                return f"{t('entity_names.central')} - {altura_str}"
-            return f"{t('entity_names.central_repeater_combined')} - {altura_str}"
-        elif entity_type == "tower":
-            return f"{t('entity_names.tower')} - {altura_str}"
+    # 1ª repetidora simulada (antena principal): sem tipo escolhido mantém o
+    # nome dela ("Repetidora 1"); com tipo (Torre, Central...) usa o mesmo
+    # nome automático das outras repetidoras (igual ao frontend).
+    if is_main_antenna and entity_type not in (
+        "central", "central_repeater_combined", "tower", "pole", "water_tank", "irrimesh"
+    ):
         return nome_original or t("ui.labels.main_antenna_default")
-    else:
-        if entity_type == "central":
+    if entity_type == "central":
+        return f"{t('entity_names.central')} - {altura_str}"
+    elif entity_type == "central_repeater_combined":
+        if for_pdf:
             return f"{t('entity_names.central')} - {altura_str}"
-        elif entity_type == "central_repeater_combined":
-            if for_pdf:
-                return f"{t('entity_names.central')} - {altura_str}"
-            return f"{t('entity_names.central_repeater_combined')} - {altura_str}"
-        elif entity_type == "tower":
-            return t("kml.repeaters.solar_type_repeater", type_name=t("entity_names.tower"), height=altura_str)
-        elif entity_type == "pole":
-            return t("kml.repeaters.solar_type_repeater", type_name=t("entity_names.pole"), height=altura_str)
-        elif entity_type == "water_tank":
-            return t("kml.repeaters.solar_type_repeater", type_name=t("entity_names.water_tank"), height=altura_str)
-        elif entity_type == "irrimesh":
-            return t("kml.repeaters.solar_type_repeater", type_name=t("entity_names.irrimesh"), height=altura_str)
-        else:
-            if entity_data.get("sobre_pivo"):
-                return t("kml.repeaters.solar_pivot_repeater", height=altura_str)
-            return t("kml.repeaters.solar_repeater", height=altura_str)
+        return f"{t('entity_names.central_repeater_combined')} - {altura_str}"
+    elif entity_type == "tower":
+        return t("kml.repeaters.solar_type_repeater", type_name=t("entity_names.tower"), height=altura_str)
+    elif entity_type == "pole":
+        return t("kml.repeaters.solar_type_repeater", type_name=t("entity_names.pole"), height=altura_str)
+    elif entity_type == "water_tank":
+        return t("kml.repeaters.solar_type_repeater", type_name=t("entity_names.water_tank"), height=altura_str)
+    elif entity_type == "irrimesh":
+        return t("kml.repeaters.solar_type_repeater", type_name=t("entity_names.irrimesh"), height=altura_str)
+    else:
+        if entity_data.get("sobre_pivo"):
+            return t("kml.repeaters.solar_pivot_repeater", height=altura_str)
+        return t("kml.repeaters.solar_repeater", height=altura_str)
 
 
 # ---------------------------------------------------------------------------

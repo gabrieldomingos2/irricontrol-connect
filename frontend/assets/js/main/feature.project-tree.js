@@ -82,18 +82,21 @@ function ptGetGroups() {
     hidden: ProjectTree.hiddenBombas.has(ptBombaKey(b))
   }));
 
-  const central = AppState.antenaGlobal
-    ? [{
+  // A 1ª simulada (antenaGlobal) é repetidora por padrão; só vai pra pasta
+  // "Central" se o tipo escolhido for Central / Central + Repetidora.
+  // kind "central" = antenaGlobal (só identifica a entidade, não a pasta).
+  const mainItem = AppState.antenaGlobal
+    ? {
         kind: "central",
         key: "central",
         name: getFormattedAntennaOrRepeaterName({ ...AppState.antenaGlobal, isMainAntenna: true }) || t("ui.labels.main_antenna_default"),
         lat: AppState.antenaGlobal.lat,
         lon: AppState.antenaGlobal.lon,
         hidden: !ptIsCoverageOn(AppState.antenaGlobal)
-      }]
-    : [];
+      }
+    : null;
 
-  const repeaters = (AppState.repetidoras || []).map((r) => {
+  const repItems = (AppState.repetidoras || []).map((r) => {
     const pos = r.marker?.getLatLng?.();
     return {
       kind: "repeater",
@@ -101,9 +104,20 @@ function ptGetGroups() {
       name: getFormattedAntennaOrRepeaterName(r) || `#${r.id}`,
       lat: pos ? pos.lat : r.lat,
       lon: pos ? pos.lng : r.lon,
-      hidden: !ptIsCoverageOn(r)
+      hidden: !ptIsCoverageOn(r),
+      isCentral: isCentralEntity(r)
     };
   });
+
+  const mainIsCentral = isCentralEntity(AppState.antenaGlobal);
+  const central = [
+    ...(mainItem && mainIsCentral ? [mainItem] : []),
+    ...repItems.filter((i) => i.isCentral)
+  ];
+  const repeaters = [
+    ...(mainItem && !mainIsCentral ? [mainItem] : []),
+    ...repItems.filter((i) => !i.isCentral)
+  ];
 
   const towers = AppState.antenaGlobal ? [] : (AppState.currentProcessedKmzData?.antenas || []).map((a, i) => {
     const key = ptTowerKey(a);
@@ -817,9 +831,9 @@ function ptToggleGroupVisibility(groupId, visible) {
 
   if (groupId === "central" || groupId === "repeaters") {
     if (typeof setCoverageVisibility != "function") return renderProjectTree();
-    const entities = groupId === "central"
-      ? (AppState.antenaGlobal ? [AppState.antenaGlobal] : [])
-      : (AppState.repetidoras || []);
+    const entities = ptGroupById(ptGetGroups(), groupId).items
+      .map((i) => ptGetEntity(i.kind, i.key))
+      .filter(Boolean);
     // Liga/desliga todas e reavalia os pivôs UMA vez só no fim.
     let changed = false;
     entities.forEach((e) => { changed = setCoverageVisibility(e, visible, { reevaluate: false }) || changed; });
@@ -1095,4 +1109,4 @@ function ptWrapGlobal(name, after) {
 })();
 
 window.renamePivot = renamePivot;
-window.setProjectTreeOpen = setProjectTreeOpen;
+window.setProjectTreeOpen = setProjectTreeOpen;

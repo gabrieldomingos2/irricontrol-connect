@@ -132,6 +132,26 @@ function findClosestSignalSource(fromLatLng) {
   return closest;
 }
 
+// Só é central quando o usuário escolhe "Central" ou "Central + Repetidora"
+// no menu do botão direito. Por padrão (inclusive a 1ª simulada) é repetidora.
+const CENTRAL_TYPES = ["central", "central_repeater_combined"];
+function isCentralEntity(entity) {
+  return !!entity && CENTRAL_TYPES.includes(entity.type);
+}
+
+// Mesma regra do relatório PDF (pdf_service._count_entity):
+//   central -> só central | central + repetidora -> as duas | resto -> repetidora
+function countRadioNetwork() {
+  let centrais = 0;
+  let repetidoras = 0;
+  [AppState?.antenaGlobal, ...(AppState?.repetidoras || [])].filter(Boolean).forEach((e) => {
+    if (e.type === "central") centrais++;
+    else if (e.type === "central_repeater_combined") { centrais++; repetidoras++; }
+    else repetidoras++;
+  });
+  return { centrais, repetidoras };
+}
+
 function _isMainAntennaEntity(entity) {
   return !!entity && (entity.isMainAntenna || entity.id === "main_antenna" || entity === AppState?.antenaGlobal);
 }
@@ -169,6 +189,10 @@ function getFormattedAntennaOrRepeaterName(entity) {
   // Repetidora criada no app (id numérico, não veio do KMZ): nome automático.
   // Pivô usado como origem na visada não tem id, então não entra aqui.
   if (!_isMainAntennaEntity(entity) && !entity.is_from_kmz && Number.isFinite(entity.id)) return getAutoRepeaterName(entity);
+
+  // 1ª simulada: com tipo escolhido no menu (Torre, Poste, Central...) usa o
+  // mesmo nome automático das outras; sem tipo mantém o nome dela ("Repetidora 1").
+  if (_isMainAntennaEntity(entity) && entity.type && entity.type !== "default") return getAutoRepeaterName(entity);
 
   const rawName = entity.nome || "";
   const showHeightSuffix = entity.is_from_kmz && entity.had_height_in_kmz;

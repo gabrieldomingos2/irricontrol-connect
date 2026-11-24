@@ -4,19 +4,16 @@ function showRenameRepeaterMenu(marker, currentName, isMainAntenna, repeaterId) 
   const menu = document.createElement("div");
   menu.className = "rename-menu";
 
-  const options = isMainAntenna
-    ? [
-        { text: t("entity_names.central"), value: "central" },
-        { text: t("entity_names.central_repeater_combined"), value: "central_repeater_combined" }
-      ]
-    : [
-        { text: t("entity_names.tower"), value: "tower" },
-        { text: t("entity_names.pole"), value: "pole" },
-        { text: t("entity_names.water_tank"), value: "water_tank" },
-        { text: t("entity_names.irrimesh"), value: "irrimesh" },
-        { text: t("entity_names.central"), value: "central" },
-        { text: t("entity_names.central_repeater_combined"), value: "central_repeater_combined" }
-      ];
+  // Mesma lista pra todas (inclusive a 1ª simulada): ela começa como
+  // repetidora e só vira central se o usuário escolher.
+  const options = [
+    { text: t("entity_names.tower"), value: "tower" },
+    { text: t("entity_names.pole"), value: "pole" },
+    { text: t("entity_names.water_tank"), value: "water_tank" },
+    { text: t("entity_names.irrimesh"), value: "irrimesh" },
+    { text: t("entity_names.central"), value: "central" },
+    { text: t("entity_names.central_repeater_combined"), value: "central_repeater_combined" }
+  ];
 
   options.forEach((option) => {
     const btn = document.createElement("button");
