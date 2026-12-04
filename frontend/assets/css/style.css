@@ -2577,6 +2577,15 @@ label.has-file .kmz-change-hint {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* Antena/repetidora selecionada no mapa: contorno e fundo verdes. */
+#lista-repetidoras > .rep-item.rep-item-selected {
+  border-color: rgba(34, 197, 94, 0.9);
+  background: rgba(34, 197, 94, 0.14);
+  box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.45), 0 0 14px rgba(34, 197, 94, 0.25);
 }
 
 .rep-item-dot {

@@ -684,6 +684,12 @@ html.theme-skin #lista-repetidoras > .rep-item {
   border-color: var(--sk-border) !important;
 }
 
+html.theme-skin #lista-repetidoras > .rep-item.rep-item-selected {
+  background: var(--sk-accent-bg) !important;
+  border-color: var(--sk-accent) !important;
+  box-shadow: 0 0 0 3px var(--sk-accent-ring);
+}
+
 html.theme-skin #lista-repetidoras .rep-item-name { color: var(--sk-text) !important; }
 
 html.theme-skin .rep-item-height {

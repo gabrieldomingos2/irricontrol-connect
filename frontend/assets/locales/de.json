@@ -168,6 +168,7 @@
       "login_complete": "Anmeldung erfolgreich.",
       "new_session_started": "Sitzung gestartet. Bereit zum Laden von KMZ oder Bearbeiten der Karte.",
       "kmz_loaded_select_tower": "KMZ importiert. Wählen Sie eine Antenne, um die Simulation zu starten.",
+      "kmz_coverages_restored": "KMZ mit {count} Abdeckung(en) der Studie importiert. Prüfen Sie das Projekt oder starten Sie eine neue Simulation.",
       "simulation_complete": "Simulation erfolgreich abgeschlossen.",
       "repeater_added": "Repeater „{name}“ zur Karte hinzugefügt.",
       "main_study_removed": "Studie der Hauptantenne entfernt.",

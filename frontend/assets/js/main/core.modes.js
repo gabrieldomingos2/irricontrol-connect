@@ -38,6 +38,7 @@ function handleSpecialMarkerSelection(marker) {
       AppState.selectedSpecialMarker = marker;
     }
   }
+  syncRepeaterListSelection();
 }
 
 function deselectAllMarkers() {
@@ -49,6 +50,40 @@ function deselectAllMarkers() {
     AppState.selectedSpecialMarker.getElement()?.classList.remove("marker-selected");
     AppState.selectedSpecialMarker = null;
   }
+  syncRepeaterListSelection();
+}
+
+// Destaca na lista "Repetidoras" o item da antena/repetidora selecionada no mapa.
+function syncRepeaterListSelection() {
+  const list = document.getElementById("lista-repetidoras");
+  if (!list) return;
+  list.querySelectorAll(".rep-item.rep-item-selected").forEach((el) => el.classList.remove("rep-item-selected"));
+
+  const selected = AppState.selectedSpecialMarker;
+  if (!selected) return;
+  let item = null;
+  if (selected === AppState.marcadorAntena) {
+    item = document.getElementById("antena-item");
+  } else {
+    const rep = (AppState.repetidoras || []).find((r) => r.marker === selected);
+    rep && (item = document.getElementById(`rep-item-${rep.id}`));
+  }
+  if (item) {
+    item.classList.add("rep-item-selected");
+    item.scrollIntoView?.({ block: "nearest" });
+  }
+}
+
+// Clique no item da lista seleciona a antena/repetidora no mapa (sem os botões).
+function bindRepeaterListItemSelection(item, getMarker) {
+  item.addEventListener("click", (event) => {
+    if (event.target.closest("button, input, a, [data-action]")) return;
+    const marker = getMarker();
+    if (!marker || typeof handleSpecialMarkerSelection != "function") return;
+    handleSpecialMarkerSelection(marker);
+    const latlng = marker.getLatLng();
+    map && !map.getBounds().pad(-0.1).contains(latlng) && map.panTo(latlng);
+  });
 }
 
 function handleGlobalKeys(event) {

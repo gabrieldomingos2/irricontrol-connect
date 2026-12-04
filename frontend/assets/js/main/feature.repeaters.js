@@ -37,6 +37,60 @@ async function handleDeleteMainStudy() {
   mostrarMensagem(t("messages.success.main_study_removed"), "info");
 }
 
+// Coloca a antena principal no mapa (marcador, rótulo, cobertura e painel).
+// Usado pela simulação e pela abertura de um KMZ com coberturas.
+function _mountMainStudy(candidate, imagemUrl, bounds) {
+  const imagemFilename = imagemUrl ? imagemUrl.split("/").pop() : null;
+  AppState.antenaGlobal = {
+    ...candidate,
+    overlay: drawImageOverlay(imagemUrl, bounds),
+    bounds: bounds,
+    imagem_filename: imagemFilename,
+    type: candidate.type || "default",
+    original_name: candidate.nome,
+    is_from_kmz: true,
+    had_height_in_kmz: candidate.had_height_in_kmz || false
+  };
+
+  AppState.marcadorAntena = L.marker([AppState.antenaGlobal.lat, AppState.antenaGlobal.lon], { icon: antenaIcon }).addTo(map);
+
+  AppState.marcadorAntena.on("click", (event) => {
+    L.DomEvent.stopPropagation(event);
+    if (AppState.modoPerfilElevacao) { typeof elevationProfileAddPoint == "function" && elevationProfileAddPoint(event.target.getLatLng()); return; }
+    typeof handleSpecialMarkerSelection == "function" && handleSpecialMarkerSelection(event.target);
+    handleReconfigMainStudy();
+  });
+
+  AppState.marcadorAntena.on("contextmenu", (event) => {
+    L.DomEvent.stop(event);
+    showRenameRepeaterMenu(AppState.marcadorAntena, AppState.antenaGlobal.nome, true, null);
+  });
+
+  const tooltipHtml = `<div style="text-align: center;">${AppState.antenaGlobal.altura !== null ? `<span>${t("ui.labels.antenna_height_tooltip", { height: AppState.antenaGlobal.altura })}</span>` : ""}<span>${t("ui.labels.receiver_height_tooltip", { height: AppState.antenaGlobal.altura_receiver })}</span></div>`;
+  AppState.marcadorAntena.bindTooltip(tooltipHtml, {
+    permanent: false,
+    direction: "top",
+    offset: [0, -40],
+    className: "tooltip-sinal"
+  });
+
+  const label = getFormattedAntennaOrRepeaterName(AppState.antenaGlobal);
+  const labelWidth = label.length * 7 + 10;
+  const labelMarker = L.marker([AppState.antenaGlobal.lat, AppState.antenaGlobal.lon], {
+    icon: L.divIcon({
+      className: "label-pivo",
+      html: escapeHtml(label),
+      iconSize: [labelWidth, 20],
+      iconAnchor: [labelWidth / 2, 45]
+    }),
+    labelType: "antena"
+  }).addTo(map);
+
+  AppState.marcadoresLegenda.push(labelMarker);
+  AppState.antenaGlobal.label = labelMarker;
+  addAntenaAoPainel(AppState.antenaGlobal);
+}
+
 async function startMainSimulation(candidate) {
   if (!candidate || !AppState.jobId) {
     mostrarMensagem(t("messages.errors.invalid_data_or_session"), "erro");
@@ -102,55 +156,7 @@ async function startMainSimulation(candidate) {
       AppState.marcadoresLegenda = AppState.marcadoresLegenda.filter((l) => l.options.customId !== candidateId);
     }
 
-    const imagemFilename = result.imagem_salva ? result.imagem_salva.split("/").pop() : null;
-    AppState.antenaGlobal = {
-      ...candidate,
-      overlay: drawImageOverlay(result.imagem_salva, result.bounds),
-      bounds: result.bounds,
-      imagem_filename: imagemFilename,
-      type: candidate.type || "default",
-      original_name: candidate.nome,
-      is_from_kmz: true,
-      had_height_in_kmz: candidate.had_height_in_kmz || false
-    };
-
-    AppState.marcadorAntena = L.marker([AppState.antenaGlobal.lat, AppState.antenaGlobal.lon], { icon: antenaIcon }).addTo(map);
-
-    AppState.marcadorAntena.on("click", (event) => {
-      L.DomEvent.stopPropagation(event);
-      if (AppState.modoPerfilElevacao) { typeof elevationProfileAddPoint == "function" && elevationProfileAddPoint(event.target.getLatLng()); return; }
-      typeof handleSpecialMarkerSelection == "function" && handleSpecialMarkerSelection(event.target);
-      handleReconfigMainStudy();
-    });
-
-    AppState.marcadorAntena.on("contextmenu", (event) => {
-      L.DomEvent.stop(event);
-      showRenameRepeaterMenu(AppState.marcadorAntena, AppState.antenaGlobal.nome, true, null);
-    });
-
-    const tooltipHtml = `<div style="text-align: center;">${AppState.antenaGlobal.altura !== null ? `<span>${t("ui.labels.antenna_height_tooltip", { height: AppState.antenaGlobal.altura })}</span>` : ""}<span>${t("ui.labels.receiver_height_tooltip", { height: AppState.antenaGlobal.altura_receiver })}</span></div>`;
-    AppState.marcadorAntena.bindTooltip(tooltipHtml, {
-      permanent: false,
-      direction: "top",
-      offset: [0, -40],
-      className: "tooltip-sinal"
-    });
-
-    const label = getFormattedAntennaOrRepeaterName(AppState.antenaGlobal);
-    const labelWidth = label.length * 7 + 10;
-    const labelMarker = L.marker([AppState.antenaGlobal.lat, AppState.antenaGlobal.lon], {
-      icon: L.divIcon({
-        className: "label-pivo",
-        html: escapeHtml(label),
-        iconSize: [labelWidth, 20],
-        iconAnchor: [labelWidth / 2, 45]
-      }),
-      labelType: "antena"
-    }).addTo(map);
-
-    AppState.marcadoresLegenda.push(labelMarker);
-    AppState.antenaGlobal.label = labelMarker;
-    addAntenaAoPainel(AppState.antenaGlobal);
+    _mountMainStudy(candidate, result.imagem_salva, result.bounds);
 
     if (result.pivos) {
       AppState.lastPivosDataDrawn = mergeCoverageStatus(AppState.lastPivosDataDrawn, result.pivos);
@@ -671,6 +677,131 @@ async function handleDownloadActivePngsClick() {
   } finally {
     mostrarLoader(false);
   }
+}
+
+// ---------------------------------------------------------------------------
+// KMZ exportado pelo app: abre de volta as coberturas (PNG verdes)
+// ---------------------------------------------------------------------------
+const _KMZ_HEIGHT_SUFFIX = /(?:\s*-?\s*\d+(?:[.,]\d+)?\s*m(?:etros)?)+$/i;
+
+// Se o nome é um nome automático (ex.: "Repetidora Solar Poste - 20m"),
+// devolve o tipo que gera esse nome. Assim a repetidora volta com o tipo certo.
+function _inferRepeaterTypeFromName(nome, altura, isMain) {
+  const name = String(nome || "").trim().toLowerCase();
+  if (!name) return null;
+  const types = ["central", "central_repeater_combined", "tower", "pole", "water_tank", "irrimesh"];
+  const tries = types.map((type) => ({ type, sobre_pivo: false }));
+  !isMain && tries.push({ type: "default", sobre_pivo: true }, { type: "default", sobre_pivo: false });
+  return tries.find((c) => getAutoRepeaterName({ ...c, altura }).trim().toLowerCase() === name) || null;
+}
+
+// O nome da subpasta do KMZ termina com o id do template (kmz_exporter).
+function _selectTemplateFromKmz(coberturas) {
+  const select = document.getElementById("template-modelo");
+  if (!select) return;
+  const values = Array.from(select.options).map((o) => o.value).filter(Boolean);
+  for (const cob of coberturas) {
+    const folder = String(cob.folder_name || "");
+    const match = values.filter((v) => folder.endsWith(`_${v}`)).sort((a, b) => b.length - a.length)[0];
+    if (match) {
+      if (select.value !== match) {
+        select.value = match;
+        select.dispatchEvent(new Event("change"));
+      }
+      AppState.templateSelecionado = match;
+      return;
+    }
+  }
+}
+
+function _mountRestoredRepeater(cob, rxDefault) {
+  const latlng = L.latLng(cob.lat, cob.lon);
+  const altura = Number.isFinite(cob.altura) ? cob.altura : null;
+  const nextId = AppState.idsDisponiveis.length > 0 ? AppState.idsDisponiveis.shift() : ++AppState.contadorRepetidoras;
+  const inferred = _inferRepeaterTypeFromName(cob.nome, altura, false);
+
+  const marker = L.marker(latlng, { icon: antenaIcon }).addTo(map);
+  marker.on("click", (event) => {
+    L.DomEvent.stopPropagation(event);
+    if (AppState.modoPerfilElevacao) { typeof elevationProfileAddPoint == "function" && elevationProfileAddPoint(event.target.getLatLng()); return; }
+    typeof handleSpecialMarkerSelection == "function" && handleSpecialMarkerSelection(event.target);
+  });
+
+  const repeater = {
+    id: nextId,
+    marker,
+    overlay: drawImageOverlay(cob.imagem_salva, cob.bounds, 1),
+    label: null,
+    altura,
+    altura_receiver: Number.isFinite(cob.altura_receiver) ? cob.altura_receiver : rxDefault,
+    lat: latlng.lat,
+    lon: latlng.lng,
+    imagem_filename: cob.imagem_filename,
+    sobre_pivo: inferred ? inferred.sobre_pivo : isNearPivotCenter(latlng),
+    // Nome automático reconhecido: volta com o tipo. Senão, mantém o nome do KMZ.
+    nome: inferred ? `${t("ui.labels.repeater")} ${nextId}` : (cob.nome || `${t("ui.labels.repeater")} ${nextId}`),
+    original_name: cob.nome || "",
+    nome_manual: !inferred && !!cob.nome,
+    is_from_kmz: false,
+    type: inferred ? inferred.type : "default",
+    had_height_in_kmz: false
+  };
+
+  const label = getFormattedAntennaOrRepeaterName(repeater);
+  const labelWidth = label.length * 7 + 10;
+  const labelMarker = L.marker(latlng, {
+    icon: L.divIcon({
+      className: "label-pivo",
+      html: escapeHtml(label),
+      iconSize: [labelWidth, 20],
+      iconAnchor: [labelWidth / 2, 45]
+    }),
+    labelType: "repetidora"
+  }).addTo(map);
+  AppState.marcadoresLegenda.push(labelMarker);
+  repeater.label = labelMarker;
+
+  const tooltipHtml = `<div style="text-align: center;">${altura !== null ? `<span>${t("ui.labels.antenna_height_tooltip", { height: altura })}</span>` : ""}<span>${t("ui.labels.receiver_height_tooltip", { height: repeater.altura_receiver })}</span></div>`;
+  marker.bindTooltip(tooltipHtml, { permanent: false, direction: "top", offset: [0, -40], className: "tooltip-sinal" });
+
+  AppState.repetidoras.push(repeater);
+  addRepetidoraNoPainel(repeater);
+  return repeater;
+}
+
+// A 1ª cobertura vira a antena principal e as outras viram repetidoras.
+// Não chama a CloudRF: usa os PNGs do próprio KMZ.
+async function restoreCoveragesFromKmz(coberturas) {
+  const list = (coberturas || []).filter((c) => c && c.imagem_salva && Array.isArray(c.bounds) && c.bounds.length === 4);
+  if (list.length === 0) return 0;
+
+  _selectTemplateFromKmz(list);
+  const rxDefault = parseFloat(document.getElementById("altura-receiver-rep")?.value) || 3;
+  const [principal, ...repetidoras] = list;
+
+  const alturaPrincipal = Number.isFinite(principal.altura) ? principal.altura : null;
+  const nomePrincipal = principal.nome || t("ui.labels.main_antenna_default");
+  const inferredMain = _inferRepeaterTypeFromName(nomePrincipal, alturaPrincipal, true);
+  _mountMainStudy({
+    nome: nomePrincipal,
+    original_name: nomePrincipal,
+    lat: principal.lat,
+    lon: principal.lon,
+    altura: alturaPrincipal,
+    altura_receiver: Number.isFinite(principal.altura_receiver) ? principal.altura_receiver : rxDefault,
+    type: inferredMain ? inferredMain.type : "default",
+    had_height_in_kmz: !inferredMain && _KMZ_HEIGHT_SUFFIX.test(nomePrincipal)
+  }, principal.imagem_salva, principal.bounds);
+
+  repetidoras.forEach((cob) => _mountRestoredRepeater(cob, rxDefault));
+
+  await reavaliarPivosViaAPI();
+  atualizarPainelDados();
+  updateDownloadActivePngsButtonState();
+  updatePdfButtonState(hasActiveCoverageOverlays());
+  updateKmzButtonState(hasActiveCoverageOverlays());
+  typeof renderProjectTree == "function" && renderProjectTree();
+  return list.length;
 }
 
 function hasActiveCoverageOverlays() {

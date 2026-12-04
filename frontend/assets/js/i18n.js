@@ -4,6 +4,10 @@ const SAFE_ATTRS = new Set(["title", "placeholder", "aria-label", "aria-describe
 let currentLanguage = DEFAULT_LANG;
 const translationsCache = new Map();
 let activeDict = {};
+// Fica true depois do 1º loadTranslations. Antes disso, telas que montam
+// no DOMContentLoaded (tema, Estrutura do projeto) chamam t() com o
+// dicionário ainda vazio; elas renderizam de novo no "i18n:applied".
+let translationsLoaded = false;
 
 function normalizeLang(lang) {
   if (!lang) return DEFAULT_LANG;
@@ -68,12 +72,13 @@ async function loadTranslations(lang) {
   const targetDict = isDefault ? defaultDict : await fetchLocaleDict(normalized);
   activeDict = isDefault ? defaultDict : deepMerge(defaultDict, targetDict);
   currentLanguage = normalized;
+  translationsLoaded = true;
 }
 
 function t(key, params = {}) {
   const value = getNested(activeDict, key);
   if (value == null) {
-    console.warn(`i18n: key not found '${key}' in ${currentLanguage}`);
+    translationsLoaded && console.warn(`i18n: key not found '${key}' in ${currentLanguage}`);
     return interpolate(key, params);
   }
   return interpolate(value, params);

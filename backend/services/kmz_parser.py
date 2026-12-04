@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 import re
+import uuid
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -638,6 +640,171 @@ def _extract_kml_from_zip(caminho_kmz: Path, pasta_extracao: Path) -> Path:
             return caminho_kml_extraido
     except zipfile.BadZipFile:
         raise FileParseError(f"Arquivo KMZ '{caminho_kmz.name}' inválido ou corrompido.")
+
+
+# ---------------------------------------------------------------------------
+# Coberturas (PNG) de um KMZ exportado pelo próprio Irricontrol Connect
+# ---------------------------------------------------------------------------
+MAX_OVERLAYS_PER_KMZ: int = 50
+MAX_OVERLAY_PNG_BYTES: int = 40 * 1024 * 1024
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_HEIGHT_CELL_REGEX = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*m\s*$", re.IGNORECASE)
+_TD_REGEX = re.compile(r"<td[^>]*>(.*?)</td>", re.IGNORECASE | re.DOTALL)
+_TAG_REGEX = re.compile(r"<[^>]+>")
+
+
+def _to_float(value: Optional[str]) -> Optional[float]:
+    try:
+        return float(str(value).strip().replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+
+
+def _heights_from_description(description: str) -> Tuple[Optional[float], Optional[float]]:
+    """
+    A tabela da descrição (kmz_exporter) tem só duas células no formato "35m":
+    a altura Tx e, depois, a altura Rx. As outras usam W, dBi, MHz etc.
+    """
+    found: List[float] = []
+    for cell in _TD_REGEX.findall(description or ""):
+        text = _TAG_REGEX.sub("", cell)
+        m = _HEIGHT_CELL_REGEX.match(text)
+        if m:
+            value = _to_float(m.group(1))
+            if value is not None:
+                found.append(value)
+    tx = found[0] if len(found) > 0 else None
+    rx = found[1] if len(found) > 1 else None
+    return tx, rx
+
+
+def _find_zip_member(names: List[str], href: str) -> Optional[str]:
+    """Acha o arquivo do <Icon><href> dentro do KMZ (caminho exato ou só o nome)."""
+    ref = href.strip().replace("\\", "/")
+    while ref.startswith("./"):
+        ref = ref[2:]
+    if not ref or "://" in ref:
+        return None
+    lower_map = {n.lower(): n for n in names}
+    if ref.lower() in lower_map:
+        return lower_map[ref.lower()]
+    base = ref.rsplit("/", 1)[-1].lower()
+    for n in names:
+        if n.rsplit("/", 1)[-1].lower() == base:
+            return n
+    return None
+
+
+def _first_point_placemark(container: Optional[ET.Element]) -> Optional[ET.Element]:
+    if container is None:
+        return None
+    for pm in container.iter("Placemark"):
+        if pm.find(".//Point/coordinates") is not None:
+            return pm
+    return None
+
+
+def extract_coverage_overlays(caminho_kmz_str: str, pasta_imagens_job_str: str) -> List[Dict[str, object]]:
+    """
+    Lê os GroundOverlay (PNG de cobertura) de um KMZ e copia cada PNG para a
+    pasta de imagens do job, com o .json de bounds ao lado. É o mesmo formato
+    de uma simulação nova, então reavaliar pivôs e exportar de novo funcionam.
+
+    Para cada cobertura, procura o ponto da antena/repetidora na mesma pasta
+    do KML (é assim que o kmz_exporter grava). Devolve uma lista na ordem do
+    arquivo: a 1ª é a antena principal quando o KMZ veio do app.
+    """
+    caminho_kmz = Path(caminho_kmz_str)
+    pasta_imagens = Path(pasta_imagens_job_str)
+    if caminho_kmz.suffix.lower() != ".kmz":
+        return []
+
+    coberturas: List[Dict[str, object]] = []
+    try:
+        with zipfile.ZipFile(caminho_kmz, "r") as kmz_file:
+            names = kmz_file.namelist()
+            kml_name = next((n for n in names if n.lower().endswith(".kml")), None)
+            if not kml_name or kmz_file.getinfo(kml_name).file_size > MAX_KML_UNCOMPRESSED_BYTES:
+                return []
+            root = ET.fromstring(kmz_file.read(kml_name))
+            _strip_namespaces(root)
+            parent_of = {child: parent for parent in root.iter() for child in parent}
+
+            for idx, go in enumerate(root.iter("GroundOverlay")):
+                if len(coberturas) >= MAX_OVERLAYS_PER_KMZ:
+                    logger.warning("KMZ com mais de %d coberturas: o resto foi ignorado.", MAX_OVERLAYS_PER_KMZ)
+                    break
+                href_el = go.find("Icon/href")
+                box = go.find("LatLonBox")
+                if href_el is None or not href_el.text or box is None:
+                    continue
+                n = _to_float(box.findtext("north"))
+                s = _to_float(box.findtext("south"))
+                e = _to_float(box.findtext("east"))
+                w = _to_float(box.findtext("west"))
+                if None in (n, s, e, w):
+                    continue
+                s, n = min(s, n), max(s, n)
+                w, e = min(w, e), max(w, e)
+                if not (-90 <= s < n <= 90 and -180 <= w < e <= 180):
+                    continue
+
+                member = _find_zip_member(names, href_el.text)
+                if not member or not member.lower().endswith(".png"):
+                    continue
+                if kmz_file.getinfo(member).file_size > MAX_OVERLAY_PNG_BYTES:
+                    logger.warning("PNG '%s' grande demais no KMZ; ignorado.", member)
+                    continue
+                data = kmz_file.read(member)
+                if not data.startswith(PNG_SIGNATURE):
+                    continue
+
+                # Ponto da antena: mesma pasta do overlay; se não houver, a pasta acima.
+                folder = parent_of.get(go)
+                point_pm = _first_point_placemark(folder) or _first_point_placemark(parent_of.get(folder) if folder is not None else None)
+
+                nome = (go.findtext("name") or "").strip()
+                lat, lon = (s + n) / 2.0, (w + e) / 2.0
+                altura: Optional[float] = None
+                altura_rx: Optional[float] = None
+                if point_pm is not None:
+                    nome = (point_pm.findtext("name") or nome).strip()
+                    coords = (point_pm.findtext(".//Point/coordinates") or "").strip().split(",")
+                    p_lon, p_lat = (_to_float(coords[0]), _to_float(coords[1])) if len(coords) >= 2 else (None, None)
+                    if p_lat is not None and p_lon is not None:
+                        lat, lon = p_lat, p_lon
+                    altura, altura_rx = _heights_from_description(point_pm.findtext("description") or "")
+                if altura is None:
+                    m = HEIGHT_REGEX.search(nome)
+                    altura = _to_float(m.group(1)) if m else None
+
+                folder_name = (folder.findtext("name") or "").strip() if folder is not None else ""
+
+                pasta_imagens.mkdir(parents=True, exist_ok=True)
+                filename = f"kmz_{idx + 1:02d}_{uuid.uuid4().hex[:8]}.png"
+                dest = pasta_imagens / filename
+                dest.write_bytes(data)
+                bounds = [s, w, n, e]
+                with open(dest.with_suffix(".json"), "w", encoding="utf-8") as f:
+                    json.dump({"bounds": bounds}, f, indent=4)
+
+                coberturas.append({
+                    "imagem_filename": filename,
+                    "bounds": bounds,
+                    "nome": nome,
+                    "lat": lat,
+                    "lon": lon,
+                    "altura": altura,
+                    "altura_receiver": altura_rx,
+                    "folder_name": folder_name,
+                })
+    except (zipfile.BadZipFile, ET.ParseError, OSError) as e:
+        logger.warning("Não foi possível ler as coberturas do KMZ '%s': %s", caminho_kmz.name, e)
+        return coberturas
+
+    if coberturas:
+        logger.info("  -> %d cobertura(s) PNG restaurada(s) do KMZ.", len(coberturas))
+    return coberturas
 
 
 def _strip_namespaces(root: ET.Element) -> None:

@@ -212,6 +212,7 @@ function drawPivos(pivots, useEditedPositions = false) {
       if (AppState.selectedSpecialMarker) {
         AppState.selectedSpecialMarker.getElement()?.classList.remove("marker-selected");
         AppState.selectedSpecialMarker = null;
+        typeof syncRepeaterListSelection == "function" && syncRepeaterListSelection();
       }
 
       const markerEl = marker.getElement();
@@ -456,6 +457,8 @@ function addRepetidoraNoPainel(repeater) {
 
   list.appendChild(item);
   lucide?.createIcons?.();
+  typeof bindRepeaterListItemSelection == "function" && bindRepeaterListItemSelection(item, () => repeater.marker);
+  typeof syncRepeaterListSelection == "function" && syncRepeaterListSelection();
 
   repeater.marker?.on("contextmenu", (event) => {
     L.DomEvent.stop(event);
@@ -505,6 +508,8 @@ function addAntenaAoPainel(antenna) {
 
   list.firstChild ? list.insertBefore(item, list.firstChild) : list.appendChild(item);
   lucide?.createIcons?.();
+  typeof bindRepeaterListItemSelection == "function" && bindRepeaterListItemSelection(item, () => AppState.marcadorAntena);
+  typeof syncRepeaterListSelection == "function" && syncRepeaterListSelection();
 
   item.querySelector('[data-action="diagnostico"]')?.addEventListener("click", () => {
     runTargetedDiagnostic?.(antenna);

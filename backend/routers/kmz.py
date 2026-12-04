@@ -26,6 +26,7 @@ from pydantic import BaseModel
 
 from backend.config import settings
 from backend.services import kmz_parser, kmz_exporter
+from backend.routers.simulation import _build_served_url
 from backend.services.i18n_service import i18n_service
 from backend.exceptions import FileParseError
 from backend.routers.validators import ensure_valid_job_id, safe_filename
@@ -176,7 +177,24 @@ async def processar_kmz_endpoint(
             str(input_file_path), str(job_input_dir), lang=language
         )
 
-        parsed_content = {"antenas": antenas, "pivos": pivos, "ciclos": ciclos, "bombas": bombas}
+        # KMZ exportado pelo app: traz de volta as coberturas (PNG verdes).
+        # Uma falha aqui nunca derruba o import: o KMZ abre sem elas.
+        coberturas: List[Dict[str, Any]] = []
+        try:
+            coberturas = await run_in_threadpool(
+                kmz_parser.extract_coverage_overlays,
+                str(input_file_path), str(settings.IMAGENS_DIR_PATH / job_id)
+            )
+            for cob in coberturas:
+                cob["imagem_salva"] = _build_served_url(job_id, cob["imagem_filename"])
+        except Exception as cov_err:
+            logger.warning("Coverage overlays not restored (job: %s): %s", job_id, cov_err)
+            coberturas = []
+
+        parsed_content = {
+            "antenas": antenas, "pivos": pivos, "ciclos": ciclos, "bombas": bombas,
+            "coberturas": coberturas,
+        }
         return {"job_id": job_id, **parsed_content}
 
     except FileParseError as e:

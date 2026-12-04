@@ -1,7 +1,7 @@
 // Bundle único (gerado por npm run build:js) com core.state.js, core.modes.js,
 // feature.los.js, feature.pivots.js, feature.repeaters.js e feature.project-tree.js, nessa ordem -
 // so carregado apos o login para nao pesar a tela inicial de quem nao logou.
-const MAIN_MODULE_SCRIPTS = ["dist/main-modules.bundle.js?v=34"];
+const MAIN_MODULE_SCRIPTS = ["dist/main-modules.bundle.js?v=36"];
 
 function loadMainScript(src) {
   return new Promise((resolve, reject) => {
@@ -232,14 +232,26 @@ async function handleKmzFileSelect(event) {
     AppState.lastBombasDataDrawn = JSON.parse(JSON.stringify(bombas));
     AppState.ciclosGlobais = result.ciclos || [];
 
-    drawAntenaCandidates(antenas);
+    // KMZ exportado pelo app traz as coberturas (PNG). A torre de cada
+    // cobertura não entra como candidata: ela volta já simulada.
+    const coberturas = Array.isArray(result.coberturas) ? result.coberturas : [];
+    const isCoverageSite = (a) => coberturas.some((c) => Math.abs(c.lat - a.lat) < 1e-5 && Math.abs(c.lon - a.lon) < 1e-5);
+    drawAntenaCandidates(coberturas.length ? antenas.filter((a) => !isCoverageSite(a)) : antenas);
     drawBombas(AppState.lastBombasDataDrawn);
     drawPivos(AppState.lastPivosDataDrawn);
     drawCirculos();
 
-    antenas.length > 0
-      ? mostrarMensagem(t("messages.success.kmz_loaded_select_tower"), "sucesso")
-      : mostrarMensagem(t("messages.info.no_towers_found"), "info");
+    const restored = coberturas.length && typeof restoreCoveragesFromKmz == "function"
+      ? await restoreCoveragesFromKmz(coberturas)
+      : 0;
+
+    if (restored > 0) {
+      mostrarMensagem(t("messages.success.kmz_coverages_restored", { count: restored }), "sucesso");
+    } else {
+      antenas.length > 0
+        ? mostrarMensagem(t("messages.success.kmz_loaded_select_tower"), "sucesso")
+        : mostrarMensagem(t("messages.info.no_towers_found"), "info");
+    }
 
     document.getElementById("simular-btn")?.classList.add("hidden");
 
