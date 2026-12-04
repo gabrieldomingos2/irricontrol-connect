@@ -109,6 +109,7 @@ function ensureElevationProfileTool() {
   elevationProfileTool = new ElevationProfile.ElevationPathTool(map, {
     canvas: document.getElementById("ep-canvas"),
     statsEl: document.getElementById("ep-stats"),
+    snapPoints: getElevationSnapPoints,
     onState: (s) => {
       if ("loading" in s) {
         const el = document.getElementById("ep-loading");
@@ -150,12 +151,46 @@ function toggleModoPerfilElevacao() {
   setElevationPanelVisible(activating);
 
   if (activating) {
+    elevationProfileTool.setLinkOptions({ enabled: false });
     elevationProfileTool.start();
     typeof mostrarMensagem == "function" && mostrarMensagem(t("elevation_profile.start_hint"), "info");
   } else {
     elevationProfileTool.drawing && elevationProfileTool.finish();
     elevationProfileTool.clear();
   }
+}
+
+// Centros onde a régua "gruda": pivôs (marcador e centro do círculo), bombas, antena e repetidoras.
+function getElevationSnapPoints() {
+  const pts = [];
+  const add = (ll) => ll && pts.push(L.latLng(ll));
+  Object.values(AppState.pivotsMap || {}).forEach((m) => m?.getLatLng && add(m.getLatLng()));
+  (AppState.lastPivosDataDrawn || []).forEach((p) => {
+    p.circle_center_lat && p.circle_center_lon && add([p.circle_center_lat, p.circle_center_lon]);
+  });
+  (AppState.marcadoresBombas || []).forEach((m) => m?.getLatLng && add(m.getLatLng()));
+  AppState.marcadorAntena?.getLatLng && map.hasLayer(AppState.marcadorAntena) && add(AppState.marcadorAntena.getLatLng());
+  (AppState.repetidoras || []).forEach((r) => r.marker?.getLatLng && add(r.marker.getLatLng()));
+  return pts;
+}
+
+// Chamado pelos cliques nos marcadores quando o modo perfil está ativo.
+function elevationProfileAddPoint(latlng) {
+  if (!AppState.modoPerfilElevacao || !elevationProfileTool) return false;
+  return elevationProfileTool.addPoint(latlng);
+}
+
+// Abre o perfil já com o enlace (usado pelos ícones do diagnóstico de visada).
+function openElevationProfileForLink(from, to, txHeight, rxHeight) {
+  !AppState.modoPerfilElevacao && toggleModoPerfilElevacao();
+  if (!AppState.modoPerfilElevacao || !elevationProfileTool) return;
+  elevationProfileTool.drawing && elevationProfileTool.finish();
+  elevationProfileTool.setLinkOptions({
+    enabled: true,
+    txHeight: Number(txHeight) || 15,
+    rxHeight: Number(rxHeight) || 3
+  });
+  elevationProfileTool.setPath([from, to]);
 }
 
 function closeElevationProfile() {
@@ -170,4 +205,6 @@ document.addEventListener("i18n:applied", () => {
 });
 
 window.toggleModoPerfilElevacao = toggleModoPerfilElevacao;
+window.elevationProfileAddPoint = elevationProfileAddPoint;
+window.openElevationProfileForLink = openElevationProfileForLink;
 window.closeElevationProfile = closeElevationProfile;

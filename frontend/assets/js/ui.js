@@ -388,7 +388,6 @@ function togglePivoEditing() {
     typeof AppState.modoDesenhoPivoSetorial < "u" && AppState.modoDesenhoPivoSetorial && typeof toggleModoDesenhoPivoSetorial == "function" && toggleModoDesenhoPivoSetorial();
     typeof AppState.modoDesenhoPivoPacman < "u" && AppState.modoDesenhoPivoPacman && typeof toggleModoDesenhoPivoPacman == "function" && toggleModoDesenhoPivoPacman();
     typeof AppState.modoDesenhoIrripump < "u" && AppState.modoDesenhoIrripump && typeof toggleModoDesenhoIrripump == "function" && toggleModoDesenhoIrripump();
-    typeof AppState.modoLoSPivotAPivot < "u" && AppState.modoLoSPivotAPivot && typeof toggleLoSPivotAPivotMode == "function" && toggleLoSPivotAPivotMode();
     typeof AppState.modoBuscaLocalRepetidora < "u" && AppState.modoBuscaLocalRepetidora && typeof handleBuscarLocaisRepetidoraActivation == "function" && handleBuscarLocaisRepetidoraActivation();
     typeof enablePivoEditingMode == "function" && enablePivoEditingMode();
   } else {

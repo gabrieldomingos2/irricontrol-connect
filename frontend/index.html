@@ -49,12 +49,6 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H"
         crossorigin="anonymous" />
-  <!-- Chart.js e Mapbox GL JS: carregados sob demanda por assets/js/3d_analysis.js
-       (só quando a análise 3D é aberta), para não pesar a tela de login. -->
-  <!-- Mapbox (3D) -->
-  <link href="https://api.mapbox.com/mapbox-gl-js/v3.34.1/mapbox-gl.css" rel="stylesheet"
-        integrity="sha384-QWCpuitI3tz8lJHSbcFQpEAx5BkQcYir4RLGZBb8zOIH0es6XDO8Kv6Gat+wOJRN"
-        crossorigin="anonymous" />
 
   <!-- ===========================
       CSS DA APLICAÇÃO
@@ -235,9 +229,6 @@
     <div id="topbar-group-tools" class="topbar-pill flex items-center gap-2 ml-24">
       <span class="text-white/70 text-sm font-medium" data-i18n="ui.labels.tools"></span>
 
-      <button id="btn-los-pivot-a-pivot" class="glass-button p-2" data-i18n-attr="title,aria-label" data-i18n="ui.titles.los_pivots" type="button" aria-label="Linha de visada entre pivôs">
-        <span class="sidebar-icon w-5 h-5" style="-webkit-mask-image: url(assets/images/radio-tower.svg); mask-image: url(assets/images/radio-tower.svg);"></span>
-      </button>
 
       <button id="btn-buscar-locais-repetidora" class="glass-button p-2" data-i18n-attr="title,aria-label" data-i18n="ui.titles.find_repeater_locations" type="button" aria-label="Encontrar locais para repetidora">
         <span class="sidebar-icon w-5 h-5" style="-webkit-mask-image: url(assets/images/view.svg); mask-image: url(assets/images/view.svg);"></span>
@@ -742,59 +733,6 @@
     </div>
   </div>
 
-  <!-- =========================================
-      MODAL 3D (Análise de Visada Interativa)
-      ========================================= -->
-    <div id="modal-3d-analysis"
-        class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm items-center justify-center z-[19000] transition-opacity duration-300">
-    <div class="flex flex-col w-[90vw] max-w-[1600px] h-[85vh] bg-[#0A0F14]/90 backdrop-blur-xl border border-white/15 rounded-xl shadow-2xl shadow-green-500/10 transition-all duration-300">
-      
-      <!-- Cabeçalho -->
-      <div class="flex items-center justify-between bg-black/20 px-6 py-3 rounded-t-xl border-b border-white/10">
-        <h3 class="text-lg font-bold text-green-400 flex items-center gap-3">
-          <i data-lucide="bar-chart-3" class="w-6 h-6"></i>
-          <span data-i18n="ui.titles.interactive_los_analysis">Análise de Visada Interativa</span>
-        </h3>
-
-        <!-- Botão Fechar -->
-        <button id="close-3d-modal-btn" class="close-btn" type="button" aria-label="Fechar" data-i18n="ui.titles.close" data-i18n-attr="aria-label">×</button>
-      </div>
-
-      <!-- Conteúdo -->
-      <div class="flex-grow grid grid-cols-[1fr_auto_1fr_auto] gap-px bg-white/10 overflow-hidden rounded-b-xl">
-        <!-- MAPA -->
-        <div id="map-3d-container" class="w-full h-full bg-neutral-800"></div>
-
-        <!-- COLUNA ESQUERDA: Torre (A) -->
-        <div class="w-16 h-full bg-[#0A0F14] flex items-center justify-center">
-          <div class="los-vertical-control">
-            <div class="los-legend-vertical" data-i18n="ui.chart_labels.tower_elevation_m">
-              Tower Elevation (m)
-            </div>
-            <input id="tower-height-slider-vertical" type="range" min="1" max="100" step="1" value="15" class="los-vertical-slider">
-            <div id="tower-height-value-vertical" class="los-vertical-value">15 m</div>
-          </div>
-        </div>
-
-        <!-- GRÁFICO -->
-        <div class="w-full h-full bg-[#0A0F14] p-4 relative">
-          <canvas id="profile-chart-canvas"></canvas>
-        </div>
-
-        <!-- COLUNA DIREITA: Receptor (B) -->
-        <div class="w-16 h-full bg-[#0A0F14] flex items-center justify-center border-l border-white/10">
-          <div class="los-vertical-control">
-            <div class="los-legend-vertical" data-i18n="ui.chart_labels.receiver_elevation_m">
-              Receiver Elevation (m)
-            </div>
-            <input id="receiver-height-slider-vertical" type="range" min="1" max="100" step="1" value="3" class="los-vertical-slider">
-            <div id="receiver-height-value-vertical" class="los-vertical-value">3 m</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
     <!-- Login controller (overlay + auth) - precisa vir ANTES do api.js -->
   <script src="assets/js/auth.js?v=3"></script>
 <!-- =========================================
@@ -807,7 +745,7 @@
   <!-- Módulos da aplicação (bundle único, gerado por npm run build:js -->
   <!-- a partir dos arquivos individuais em assets/js/ - ordem definida  -->
   <!-- em scripts/build-js.mjs) -->
-  <script src="dist/app.bundle.js?v=26" defer></script>
+  <script src="dist/app.bundle.js?v=27" defer></script>
 
   <!-- Drawer da sidebar no layout mobile (independente do bundle) -->
   <script src="assets/js/mobile.js?v=21" defer></script>

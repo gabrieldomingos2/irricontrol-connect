@@ -1,7 +1,7 @@
 // Bundle único (gerado por npm run build:js) com core.state.js, core.modes.js,
 // feature.los.js, feature.pivots.js, feature.repeaters.js e feature.project-tree.js, nessa ordem -
 // so carregado apos o login para nao pesar a tela inicial de quem nao logou.
-const MAIN_MODULE_SCRIPTS = ["dist/main-modules.bundle.js?v=33"];
+const MAIN_MODULE_SCRIPTS = ["dist/main-modules.bundle.js?v=34"];
 
 function loadMainScript(src) {
   return new Promise((resolve, reject) => {
@@ -59,28 +59,12 @@ async function initAppOnce() {
   setupUIEventListeners();
   setupMainActionListeners();
   await loadAndPopulateTemplates();
-  loadMapboxToken();
   lucide?.createIcons?.();
   await handleResetClick(false);
   updateActionButtonsI18n();
   document.addEventListener("i18n:applied", () => {
     updateActionButtonsI18n();
   });
-}
-
-// Busca o token do Mapbox do backend (só disponível após login — ver
-// simulation.py:/mapbox_token) e guarda em window pra 3d_analysis.js usar.
-// Não bloqueia o carregamento do resto do app: a análise 3D só é aberta
-// bem depois, sob demanda, então um "fire and forget" aqui é suficiente.
-// Se falhar (token não configurado no servidor, rede etc.), window.MAPBOX_ACCESS_TOKEN
-// fica undefined e o Analysis3D avisa o usuário só quando ele tentar abrir o modal.
-async function loadMapboxToken() {
-  try {
-    const result = await getMapboxToken();
-    window.MAPBOX_ACCESS_TOKEN = result?.token || null;
-  } catch (err) {
-    console.warn("Análise 3D indisponível: token do Mapbox não foi carregado.", err);
-  }
 }
 
 function updatePdfButtonState(enabled) {
@@ -149,7 +133,6 @@ function setupMainActionListeners() {
   document.getElementById("exportar-pdf-btn")?.addEventListener("click", handleExportPdfReportClick);
   document.getElementById("confirmar-repetidora")?.addEventListener("click", handleConfirmRepetidoraClick);
   document.getElementById("btn-download-active-pngs")?.addEventListener("click", handleDownloadActivePngsClick);
-  document.getElementById("btn-los-pivot-a-pivot")?.addEventListener("click", toggleLoSPivotAPivotMode);
   document.getElementById("btn-buscar-locais-repetidora")?.addEventListener("click", handleBuscarLocaisRepetidoraActivation);
   document.getElementById("btn-perfil-elevacao")?.addEventListener("click", toggleModoPerfilElevacao);
   document.getElementById("coord-search-btn")?.addEventListener("click", handleCoordinateSearch);
@@ -408,7 +391,7 @@ async function handleResetClick(notify = true, { forUpload = false } = {}) {
   // Carregando KMZ: o /kmz/processar já cria o job; não precisa de sessão vazia.
   forUpload || await startNewSession();
 
-  ["btn-los-pivot-a-pivot", "btn-buscar-locais-repetidora", "btn-visada", "toggle-legenda", "toggle-antenas-legendas", "toggle-distancias-pivos", "btn-draw-pivot", "btn-draw-pivot-setorial", "btn-draw-pivot-pacman", "btn-draw-irripump", "editar-pivos", "btn-mover-pivo-sem-circulo", "btn-toggle-delete-pivo", "desfazer-edicao"].forEach((id) => {
+  ["btn-buscar-locais-repetidora", "btn-visada", "toggle-legenda", "toggle-antenas-legendas", "toggle-distancias-pivos", "btn-draw-pivot", "btn-draw-pivot-setorial", "btn-draw-pivot-pacman", "btn-draw-irripump", "editar-pivos", "btn-mover-pivo-sem-circulo", "btn-toggle-delete-pivo", "desfazer-edicao"].forEach((id) => {
     const el = document.getElementById(id);
     el && el.classList.remove("glass-button-active");
   });

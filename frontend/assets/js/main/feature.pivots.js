@@ -612,6 +612,11 @@ function createEditablePivotMarker(pivotData) {
   // Modo excluir ativo: um toque/clique no pino já exclui (com
   // confirmação), em vez de precisar de toque longo/clique direito.
   marker.on("click", (event) => {
+    if (AppState.modoPerfilElevacao && typeof elevationProfileAddPoint == "function") {
+      L.DomEvent.stop(event);
+      elevationProfileAddPoint(marker.getLatLng());
+      return;
+    }
     if (!AppState.modoExcluirPivo) return;
     L.DomEvent.stop(event);
     confirmAndDeletePivot(name, marker, undoBtn);

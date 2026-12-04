@@ -7,7 +7,6 @@ const AppState = {
   ciclosGlobais: [],
   repetidoras: [],
   modoEdicaoPivos: false,
-  modoLoSPivotAPivot: false,
   modoPerfilElevacao: false,
   modoBuscaLocalRepetidora: false,
   modoDesenhoPivo: false,
@@ -27,8 +26,6 @@ const AppState = {
   marcadorPosicionamento: null,
   backupPosicoesPivos: {},
   historyStack: [],
-  losSourcePivot: null,
-  losTargetPivot: null,
   pivoAlvoParaLocalRepetidora: null,
   templateSelecionado: "",
   centroPivoTemporario: null,
@@ -61,7 +58,6 @@ const AppState = {
     this.ciclosGlobais = [];
     this.repetidoras = [];
     this.modoEdicaoPivos = false;
-    this.modoLoSPivotAPivot = false;
     this.modoBuscaLocalRepetidora = false;
     this.modoDesenhoPivo = false;
     this.modoDesenhoPivoSetorial = false;
@@ -78,8 +74,6 @@ const AppState = {
     this.marcadorPosicionamento = null;
     this.backupPosicoesPivos = {};
     this.historyStack = [];
-    this.losSourcePivot = null;
-    this.losTargetPivot = null;
     this.pivoAlvoParaLocalRepetidora = null;
     this.templateSelecionado = "";
     this.centroPivoTemporario = null;

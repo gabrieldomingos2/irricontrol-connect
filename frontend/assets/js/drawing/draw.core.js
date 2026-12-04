@@ -547,10 +547,14 @@ function drawDiagnostico(fromLatLng, toLatLng, bloqueio, pontoMaisAlto, label, d
       offset: [0, -(iconSize[1] / 2 + 5)]
     });
 
-    marker.on("click", () => {
-      profileResult && profileRequest && window.Analysis3D
-        ? window.Analysis3D.show(profileResult, profileRequest.altura_antena, profileRequest.altura_receiver, context)
-        : console.warn("Dados do perfil de elevação não disponíveis para este ícone.");
+    marker.on("click", (event) => {
+      L.DomEvent.stopPropagation(event);
+      typeof openElevationProfileForLink == "function" && openElevationProfileForLink(
+        fromLatLng,
+        toLatLng,
+        profileRequest?.altura_antena,
+        profileRequest?.altura_receiver
+      );
     });
 
     AppState.marcadoresBloqueio?.push?.(marker);

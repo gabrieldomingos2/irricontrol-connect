@@ -101,6 +101,7 @@ function drawAntenaCandidates(candidates) {
 
     marker.on("click", (event) => {
       L.DomEvent.stopPropagation(event);
+      if (AppState.modoPerfilElevacao) { typeof elevationProfileAddPoint == "function" && elevationProfileAddPoint(marker.getLatLng()); return; }
       typeof handleSpecialMarkerSelection == "function" && handleSpecialMarkerSelection(marker);
 
       const candidateData = event.target.options.customData;
@@ -206,6 +207,8 @@ function drawPivos(pivots, useEditedPositions = false) {
 
     marker.on("click", (event) => {
       L.DomEvent.stopPropagation(event);
+      // Perfil de elevação: o clique no pivô vira ponto da régua (no centro), sem selecionar.
+      if (AppState.modoPerfilElevacao) { typeof elevationProfileAddPoint == "function" && elevationProfileAddPoint(marker.getLatLng()); return; }
       if (AppState.selectedSpecialMarker) {
         AppState.selectedSpecialMarker.getElement()?.classList.remove("marker-selected");
         AppState.selectedSpecialMarker = null;
@@ -224,8 +227,6 @@ function drawPivos(pivots, useEditedPositions = false) {
 
         if (AppState.modoEdicaoPivos) {
           marker.bindPopup(`<div class="popup-glass">✏️ ${pivot.fora ? t("tooltips.out_of_signal") : t("tooltips.in_signal")}</div>`).openPopup();
-        } else if (AppState.modoLoSPivotAPivot && typeof handleLoSTargetClick == "function") {
-          handleLoSTargetClick(pivot, marker);
         } else if (AppState.modoBuscaLocalRepetidora && typeof handlePivotSelectionForRepeaterSite == "function") {
           handlePivotSelectionForRepeaterSite(pivot, marker);
         } else {
@@ -306,7 +307,7 @@ function drawBombas(bombas) {
 
     marker.on("click", (event) => {
       L.DomEvent.stopPropagation(event);
-      AppState.modoLoSPivotAPivot && typeof handleLoSTargetClick == "function" && handleLoSTargetClick({ nome: bombaName, fora: bomba.fora }, marker);
+      if (AppState.modoPerfilElevacao) { typeof elevationProfileAddPoint == "function" && elevationProfileAddPoint(marker.getLatLng()); return; }
     });
 
     marker.on("contextmenu", async (event) => {

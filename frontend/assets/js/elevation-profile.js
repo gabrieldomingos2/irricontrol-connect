@@ -593,14 +593,39 @@
 
     _handleClick(e) {
       if (!this.drawing) return;
+      this.addPoint(this._snap(e.latlng));
+    }
+
+    /**
+     * Adiciona um vértice (usado pelo clique no mapa e pelo clique nos
+     * marcadores de pivô/bomba/repetidora). Retorna true se tratou o clique.
+     */
+    addPoint(latlng) {
+      if (!this.drawing) return false;
+      const ll = L.latLng(latlng);
       const last = this.vertices[this.vertices.length - 1];
       // clicar perto do último ponto (ou duplo clique) = terminar
-      if (last && this.map.latLngToContainerPoint(last).distanceTo(e.containerPoint) < 8) {
+      if (last && this.map.latLngToContainerPoint(last).distanceTo(this.map.latLngToContainerPoint(ll)) < 8) {
         if (this.vertices.length >= 2) this.finish();
-        return;
+        return true;
       }
-      this.vertices.push(e.latlng);
+      this.vertices.push(ll);
       this._rebuild();
+      return true;
+    }
+
+    // "Ímã": clique perto (SNAP_PX) do centro de um pivô/bomba/repetidora encaixa no centro.
+    _snap(latlng) {
+      const pts = this.ui.snapPoints ? this.ui.snapPoints() : null;
+      if (!pts || !pts.length) return latlng;
+      const SNAP_PX = 14;
+      const c = this.map.latLngToContainerPoint(latlng);
+      let best = null, bestD = SNAP_PX;
+      for (const p of pts) {
+        const d = this.map.latLngToContainerPoint(p).distanceTo(c);
+        if (d <= bestD) { bestD = d; best = p; }
+      }
+      return best ? L.latLng(best) : latlng;
     }
 
     // ---------- geometria / marcadores ----------
@@ -641,7 +666,7 @@
         const m = L.marker(ll, { pane: this.paneHandles, draggable: true, icon: this._vertexIcon(k, n), zIndexOffset: 1000, keyboard: false });
         m.on("dragstart", () => this._dragStarted());
         m.on("drag", (e) => { this.vertices[k] = e.target.getLatLng(); this._refreshGeometry(false); this.schedule(); });
-        m.on("dragend", () => this._rebuild());
+        m.on("dragend", (e) => { this.vertices[k] = this._snap(e.target.getLatLng()); this._rebuild(); });
         m.on("contextmenu", (e) => {
           L.DomEvent.preventDefault(e.originalEvent);
           if (this.vertices.length > 2 || this.drawing) { this.vertices.splice(k, 1); this._rebuild(); }

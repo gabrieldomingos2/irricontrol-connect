@@ -10,7 +10,6 @@ function deactivateAllModes() {
   // como antes: desenhar desliga a edição pra evitar os dois modos
   // ativos ao mesmo tempo.
   (!(typeof isMobileDrawMode == "function" && isMobileDrawMode()) && AppState.modoEdicaoPivos) && togglePivoEditing();
-  AppState.modoLoSPivotAPivot && toggleLoSPivotAPivotMode();
   AppState.modoBuscaLocalRepetidora && handleBuscarLocaisRepetidoraActivation();
   AppState.modoPerfilElevacao && typeof toggleModoPerfilElevacao == "function" && toggleModoPerfilElevacao();
 }
@@ -72,7 +71,6 @@ function handleGlobalKeys(event) {
       event.stopPropagation();
       mostrarMensagem(t("messages.info.drawing_modes_cancelled_by_esc"), "info");
     }
-    AppState.modoLoSPivotAPivot && toggleLoSPivotAPivotMode();
     AppState.modoBuscaLocalRepetidora && handleBuscarLocaisRepetidoraActivation();
     if (AppState.marcadorPosicionamento) {
       removePositioningMarker();

@@ -118,10 +118,9 @@ async function startMainSimulation(candidate) {
 
     AppState.marcadorAntena.on("click", (event) => {
       L.DomEvent.stopPropagation(event);
+      if (AppState.modoPerfilElevacao) { typeof elevationProfileAddPoint == "function" && elevationProfileAddPoint(event.target.getLatLng()); return; }
       typeof handleSpecialMarkerSelection == "function" && handleSpecialMarkerSelection(event.target);
-      AppState.modoLoSPivotAPivot
-        ? handleLoSTargetClick({ ...AppState.antenaGlobal, fora: false, id: "main_antenna" }, AppState.marcadorAntena)
-        : handleReconfigMainStudy();
+      handleReconfigMainStudy();
     });
 
     AppState.marcadorAntena.on("contextmenu", (event) => {
@@ -282,7 +281,7 @@ async function handleMapClick(event) {
     return;
   }
 
-  if (AppState.modoEdicaoPivos || AppState.modoLoSPivotAPivot || AppState.modoPerfilElevacao) return;
+  if (AppState.modoEdicaoPivos || AppState.modoPerfilElevacao) return;
 
   AppState.clickedCandidateData = null;
   AppState.ultimoCliqueFoiSobrePivo = false;
@@ -385,11 +384,8 @@ async function handleConfirmRepetidoraClick() {
 
     marker.on("click", (event) => {
       L.DomEvent.stopPropagation(event);
+      if (AppState.modoPerfilElevacao) { typeof elevationProfileAddPoint == "function" && elevationProfileAddPoint(event.target.getLatLng()); return; }
       typeof handleSpecialMarkerSelection == "function" && handleSpecialMarkerSelection(event.target);
-      if (AppState.modoLoSPivotAPivot) {
-        const repeater = AppState.repetidoras.find((r) => r.marker === event.target);
-        repeater && handleLoSTargetClick({ ...repeater, fora: false }, event.target);
-      }
     });
 
     const repeater = {

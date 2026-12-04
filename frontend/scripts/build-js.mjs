@@ -23,7 +23,6 @@ const BUNDLES = [
       "assets/js/drawing/draw.circle.js",
       "assets/js/drawing/draw.export.js",
       "assets/js/drawing/index.js",
-      "assets/js/3d_analysis.js",
       "assets/js/ui.js",
       "assets/js/main/bootstrap.js",
       "assets/js/lucide-init.js",
