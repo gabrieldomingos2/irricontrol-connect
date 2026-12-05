@@ -11,6 +11,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from starlette.middleware import gzip as _gzip_module
 from fastapi.staticfiles import StaticFiles
 
 from backend.auth.deps import require_auth
@@ -127,6 +128,14 @@ app.add_middleware(
 )
 
 app.add_middleware(RequestContextMiddleware)
+# PNG/JPEG/ZIP/PDF/KMZ já são comprimidos: o GZip só gastava CPU (compresslevel 9)
+# sem ganho. O Starlette lê essa tupla do módulo a cada resposta; se uma versão
+# futura mudar o mecanismo, a atribuição simplesmente deixa de ter efeito.
+_gzip_module.DEFAULT_EXCLUDED_CONTENT_TYPES = (
+    *_gzip_module.DEFAULT_EXCLUDED_CONTENT_TYPES,
+    "image/png", "image/jpeg", "application/zip", "application/pdf",
+    "application/vnd.google-earth.kmz",
+)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # ---------------------------------------------------------------------------
