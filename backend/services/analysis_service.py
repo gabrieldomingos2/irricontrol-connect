@@ -273,8 +273,34 @@ async def verificar_cobertura_bombas(
 # ---------------------------------------------------------------------------
 # Perfil de elevação / visada
 # ---------------------------------------------------------------------------
+# Visada de rádio: mesmos critérios do perfil de elevação do frontend
+# (elevation-profile.js, computeLink), para os dois darem o mesmo veredito.
+LOS_K_FACTOR = 4.0 / 3.0          # refração atmosférica padrão
+LOS_EARTH_RADIUS_M = 6_371_000.0
+LOS_FRESNEL_CLEARANCE = 0.6       # fração da 1ª zona de Fresnel que precisa estar livre
+LOS_DEFAULT_FREQ_MHZ = 915.0      # templates usam 868–915 MHz (F1 varia < 3%)
+
+
+def _exigencia_visada(frac: np.ndarray, dist_total_m: float, freq_mhz: float) -> np.ndarray:
+    """
+    Quanto (m) cada ponto do terreno "sobe" em relação à reta entre as antenas:
+    a curvatura da Terra (abaulamento d1·d2/2kR) mais a folga de 0,6·F1.
+    Antes a visada era só a reta geométrica: um morro rente à linha (ou a
+    própria curvatura em links de vários km) passava como "visada livre".
+    """
+    d1 = frac * dist_total_m
+    d2 = dist_total_m - d1
+    abaulamento = d1 * d2 / (2.0 * LOS_K_FACTOR * LOS_EARTH_RADIUS_M)
+    if dist_total_m <= 0:
+        return abaulamento
+    f_ghz = max(float(freq_mhz), 1.0) / 1000.0
+    f1 = 17.32 * np.sqrt((d1 / 1000.0) * (d2 / 1000.0) / (f_ghz * (dist_total_m / 1000.0)))
+    return abaulamento + LOS_FRESNEL_CLEARANCE * f1
+
+
 def _montar_perfil(
-    lats: np.ndarray, lons: np.ndarray, elev: np.ndarray, alt1: float, alt2: float
+    lats: np.ndarray, lons: np.ndarray, elev: np.ndarray, alt1: float, alt2: float,
+    freq_mhz: float = LOS_DEFAULT_FREQ_MHZ,
 ) -> ElevationProfileResult:
     """Monta a resposta do perfil (pontos, bloqueio, ponto mais alto) a partir das elevações."""
     n = len(elev) - 1
@@ -282,7 +308,9 @@ def _montar_perfil(
     topo1 = float(elev[0]) + float(alt1)
     topo2 = float(elev[-1]) + float(alt2)
     visada = topo1 + frac * (topo2 - topo1)
-    diff = elev - visada
+    dist_total = haversine(float(lats[0]), float(lons[0]), float(lats[-1]), float(lons[-1]))
+    # diff > 0: o terreno (com curvatura + 0,6·F1) invade a visada nesse ponto.
+    diff = elev + _exigencia_visada(frac, dist_total, freq_mhz) - visada
 
     ponto_bloqueio: Optional[BlockageInfo] = None
     altura_extra = 0.0
@@ -323,7 +351,8 @@ def _amostrar_trajeto(p1: Tuple[float, float], p2: Tuple[float, float], passos: 
 
 
 def _perfil_local_sync(
-    p1: Tuple[float, float], p2: Tuple[float, float], alt1: float, alt2: float
+    p1: Tuple[float, float], p2: Tuple[float, float], alt1: float, alt2: float,
+    freq_mhz: float = LOS_DEFAULT_FREQ_MHZ,
 ) -> ElevationProfileResult:
     """Perfil calculado com o relevo local (dem_store). Síncrono: rode no threadpool."""
     dist_m = haversine(p1[0], p1[1], p2[0], p2[1])
@@ -332,15 +361,19 @@ def _perfil_local_sync(
     elev = dem_store.sample(lats, lons, bilinear=True)
     if np.isnan(elev).any():
         raise DEMProcessingError("Sem dados de relevo em parte do trajeto.")
-    return _montar_perfil(lats, lons, elev, alt1, alt2)
+    return _montar_perfil(lats, lons, elev, alt1, alt2, freq_mhz)
 
 
 async def _perfil_via_api(
-    p1: Tuple[float, float], p2: Tuple[float, float], alt1: float, alt2: float
+    p1: Tuple[float, float], p2: Tuple[float, float], alt1: float, alt2: float,
+    freq_mhz: float = LOS_DEFAULT_FREQ_MHZ,
 ) -> ElevationProfileResult:
     """Plano B: API pública de elevação (lenta e com limite de chamadas), com cache em disco."""
+    # "los:fresnel" na chave: o cache guarda o veredito; resultados do critério
+    # antigo (só a reta) não podem ser reaproveitados.
     cache_key_string = (
         f"p1:{p1[0]:.6f},{p1[1]:.6f}|p2:{p2[0]:.6f},{p2[1]:.6f}|alt1:{alt1}|alt2:{alt2}"
+        f"|los:fresnel|f:{freq_mhz}"
     )
     cache_hash = hashlib.sha256(cache_key_string.encode()).hexdigest()
     cache_dir = settings.ELEVATION_CACHE_PATH
@@ -385,7 +418,7 @@ async def _perfil_via_api(
     if any(e is None for e in elevacoes):
         raise DEMProcessingError("Dados de elevação inválidos (valor 'null' encontrado).")
 
-    final_result = _montar_perfil(lats, lons, np.asarray(elevacoes, dtype=np.float64), alt1, alt2)
+    final_result = _montar_perfil(lats, lons, np.asarray(elevacoes, dtype=np.float64), alt1, alt2, freq_mhz)
 
     # Escrita atômica: um arquivo pela metade deixava o perfil dando erro pra sempre.
     tmp_path = cache_file_path.with_name(f"{cache_file_path.name}.{uuid.uuid4().hex}.tmp")
@@ -399,7 +432,10 @@ async def _perfil_via_api(
     return final_result
 
 
-async def obter_perfil_elevacao(pontos: List[Tuple[float, float]], alt1: float, alt2: float) -> ElevationProfileResult:
+async def obter_perfil_elevacao(
+    pontos: List[Tuple[float, float]], alt1: float, alt2: float,
+    freq_mhz: float = LOS_DEFAULT_FREQ_MHZ,
+) -> ElevationProfileResult:
     """
     Perfil de elevação entre 2 pontos (ordem importa, pois alt1/alt2 são aplicadas nos extremos).
 
@@ -415,10 +451,10 @@ async def obter_perfil_elevacao(pontos: List[Tuple[float, float]], alt1: float, 
             raise DEMProcessingError("Coordenadas fora do intervalo válido.")
 
     try:
-        return await run_in_threadpool(_perfil_local_sync, p1, p2, alt1, alt2)
+        return await run_in_threadpool(_perfil_local_sync, p1, p2, alt1, alt2, freq_mhz)
     except DEMProcessingError as e:
         logger.warning("Relevo local indisponível (%s). Usando a API pública de elevação.", e)
-        return await _perfil_via_api(p1, p2, alt1, alt2)
+        return await _perfil_via_api(p1, p2, alt1, alt2, freq_mhz)
 
 
 # ---------------------------------------------------------------------------

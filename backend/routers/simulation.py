@@ -92,6 +92,8 @@ class PerfilPayload(BaseModel):
     pontos: List[Tuple[float, float]]
     altura_antena: float
     altura_receiver: float
+    # Frequência do link para a zona de Fresnel (padrão 915 MHz).
+    frequencia_mhz: Optional[float] = None
 
 
 class FindRepeaterSitesPayload(BaseModel):
@@ -388,7 +390,8 @@ async def get_elevation_profile_endpoint(payload: PerfilPayload):
     try:
         logger.info("Calculating elevation profile for %d points.", len(payload.pontos))
         resultado = await analysis_service.obter_perfil_elevacao(
-            pontos=payload.pontos, alt1=payload.altura_antena, alt2=payload.altura_receiver
+            pontos=payload.pontos, alt1=payload.altura_antena, alt2=payload.altura_receiver,
+            freq_mhz=payload.frequencia_mhz or analysis_service.LOS_DEFAULT_FREQ_MHZ,
         )
         logger.info("Elevation profile calculated.")
         return resultado
