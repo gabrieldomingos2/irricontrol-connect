@@ -398,6 +398,9 @@ async function handleExportPdfReportClick() {
 
 async function handleResetClick(notify = true, { forUpload = false } = {}) {
   typeof closeElevationProfile == "function" && closeElevationProfile();
+  // Antes de zerar o estado: os modos de desenho/edição deixam listeners e
+  // camadas no mapa que AppState.reset() não conhece.
+  typeof teardownPivotDrawingModes == "function" && teardownPivotDrawingModes();
   clearMapLayers();
   AppState.reset();
   // Carregando KMZ: o /kmz/processar já cria o job; não precisa de sessão vazia.
@@ -436,10 +439,7 @@ async function handleResetClick(notify = true, { forUpload = false } = {}) {
   if (map) {
     map.getContainer().style.cursor = "";
     window.candidateRepeaterSitesLayerGroup && window.candidateRepeaterSitesLayerGroup.clearLayers();
-    map.off("click", handlePivotDrawClick);
-    map.off("mousemove", handlePivotDrawMouseMove);
-    map.off("click", handleSectorialPivotDrawClick);
-    map.off("mousemove", handleSectorialDrawMouseMove);
+    // Os handlers de desenho já foram desligados em teardownPivotDrawingModes.
     // No upload o mapa vai direto pra fazenda depois; voltar pro Brasil
     // inteiro aqui só baixava tiles que nunca seriam vistos.
     forUpload || map.setView([-15, -55], 5);

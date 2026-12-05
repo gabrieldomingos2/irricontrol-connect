@@ -103,6 +103,35 @@ let detachTouchDrawPivo = null;
 let detachTouchDrawSetorial = null;
 let detachTouchDrawPacman = null;
 
+// Desliga, SEM mensagens, tudo o que os modos de desenho/edição de pivô
+// deixam no mapa: listeners de toque, handlers do Leaflet, formas
+// tracejadas, tooltip e pinos/alças de edição. Chamada pelo reset (botão
+// Resetar ou carregar outro KMZ) ANTES de AppState.reset(): o reset só
+// zerava as flags, e os listeners de toque continuavam presos ao mapa —
+// no celular o mapa parava de arrastar com um dedo e, ao religar o modo,
+// cada toque criava dois pivôs.
+function teardownPivotDrawingModes() {
+  if (!map) return;
+  [detachTouchDrawPivo, detachTouchDrawSetorial, detachTouchDrawPacman].forEach((detach) => detach && detach());
+  detachTouchDrawPivo = detachTouchDrawSetorial = detachTouchDrawPacman = null;
+
+  map.off("click", handlePivotDrawClick);
+  map.off("mousemove", handlePivotDrawMouseMove);
+  map.off("click", handleSectorialPivotDrawClick);
+  map.off("mousemove", handleSectorialDrawMouseMove);
+  map.off("click", handlePacmanPivotDrawClick);
+  map.off("mousemove", handlePacmanDrawMouseMove);
+
+  typeof removeTempCircle == "function" && removeTempCircle();
+  typeof removeTempSector == "function" && removeTempSector();
+  typeof removeTempPacman == "function" && removeTempPacman();
+  typeof removeDrawingTooltip == "function" && removeDrawingTooltip(map);
+  typeof removeRenameMenu == "function" && removeRenameMenu();
+
+  clearEditablePivotLayers();
+  map.getContainer().style.cursor = "";
+}
+
 // Distância padrão (m) do preview tracejado que aparece assim que o
 // centro é definido, ANTES de qualquer arrasto. No mouse, mover o
 // cursor logo após o clique já atualiza o preview quase que na hora
@@ -195,6 +224,8 @@ function toggleModoDesenhoPivo() {
     mostrarMensagem(t("messages.info.draw_pivot_step1"), "info");
     map.on("click", handlePivotDrawClick);
     map.on("mousemove", handlePivotDrawMouseMove);
+    // Nunca deixa dois conjuntos de listeners de toque ativos ao mesmo tempo.
+    detachTouchDrawPivo && detachTouchDrawPivo();
     detachTouchDrawPivo = attachTouchDrawSupport(handlePivotDrawMouseMove, handlePivotDrawClick);
   } else {
     map.getContainer().style.cursor = "";
@@ -1057,6 +1088,7 @@ function toggleModoDesenhoPivoSetorial() {
     map.getContainer().style.cursor = "crosshair";
     map.on("click", handleSectorialPivotDrawClick);
     map.on("mousemove", handleSectorialDrawMouseMove);
+    detachTouchDrawSetorial && detachTouchDrawSetorial();
     detachTouchDrawSetorial = attachTouchDrawSupport(handleSectorialDrawMouseMove, handleSectorialPivotDrawClick);
     mostrarMensagem(t("messages.info.draw_sector_pivot_step1"), "info");
   } else {
@@ -1066,6 +1098,7 @@ function toggleModoDesenhoPivoSetorial() {
     detachTouchDrawSetorial && (detachTouchDrawSetorial(), detachTouchDrawSetorial = null);
     AppState.centroPivoTemporario = null;
     typeof removeTempSector == "function" && removeTempSector();
+    removeDrawingTooltip(map);
     mostrarMensagem(t("messages.info.draw_sector_pivot_off"), "sucesso");
   }
 }
@@ -1169,6 +1202,7 @@ function toggleModoDesenhoPivoPacman() {
     map.getContainer().style.cursor = "crosshair";
     map.on("click", handlePacmanPivotDrawClick);
     map.on("mousemove", handlePacmanDrawMouseMove);
+    detachTouchDrawPacman && detachTouchDrawPacman();
     detachTouchDrawPacman = attachTouchDrawSupport(handlePacmanDrawMouseMove, handlePacmanPivotDrawClick);
     mostrarMensagem(t("messages.info.draw_pacman_step1"), "info");
   } else {
@@ -1179,6 +1213,7 @@ function toggleModoDesenhoPivoPacman() {
     AppState.centroPivoTemporario = null;
     AppState.pontoRaioTemporario = null;
     typeof removeTempPacman == "function" && removeTempPacman();
+    removeDrawingTooltip(map);
     mostrarMensagem(t("messages.info.draw_pacman_off"), "sucesso");
   }
 }

@@ -658,7 +658,9 @@ function updateDrawingTooltip(mapInstance, event, html) {
   const container = mapInstance.getContainer?.();
   if (!container) return;
 
-  let tooltip = container.querySelector(".drawing-tooltip");
+  // Ignora um tooltip que está saindo (fade de 100 ms em removeDrawingTooltip):
+  // reaproveitá-lo fazia o tooltip novo sumir junto quando o timer disparava.
+  let tooltip = container.querySelector(".drawing-tooltip:not(.is-removing)");
   if (!tooltip) {
     tooltip = document.createElement("div");
     tooltip.className = "drawing-tooltip";
@@ -674,8 +676,9 @@ function updateDrawingTooltip(mapInstance, event, html) {
 }
 
 function removeDrawingTooltip(mapInstance) {
-  const tooltip = mapInstance?.getContainer?.()?.querySelector(".drawing-tooltip");
+  const tooltip = mapInstance?.getContainer?.()?.querySelector(".drawing-tooltip:not(.is-removing)");
   if (tooltip) {
+    tooltip.classList.add("is-removing");
     tooltip.style.opacity = 0;
     setTimeout(() => tooltip.remove(), 100);
   }

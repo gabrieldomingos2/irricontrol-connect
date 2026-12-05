@@ -576,7 +576,8 @@ function clearMapLayers() {
     ...AppState.circulosPivos || [],
     ...AppState.marcadoresBombas || [],
     ...AppState.marcadoresLegenda || [],
-    ...Object.values(AppState.pivotsMap || {})
+    ...Object.values(AppState.pivotsMap || {}),
+    ...Object.values(AppState.resizeHandlesMap || {})
   ].forEach((layer) => {
     layer && (typeof layer.clearLayers == "function" ? layer.clearLayers() : map.hasLayer(layer) && map.removeLayer(layer));
   });
