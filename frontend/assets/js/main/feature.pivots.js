@@ -365,7 +365,8 @@ function finishPivotDrawConfirmation(isModeStillActive, toggleModeFn, stillActiv
     if (!AppState.modoEdicaoPivos) {
       typeof togglePivoEditing == "function" && togglePivoEditing();
     } else {
-      typeof enablePivoEditingMode == "function" && enablePivoEditingMode();
+      // Já estava editando: só inclui o pivô novo nos pinos, sem zerar o desfazer.
+      rebuildEditablePivotMarkers();
     }
     return;
   }
@@ -452,16 +453,11 @@ async function reavaliarPivosViaAPI() {
 
     if (result.pivos) {
       AppState.lastPivosDataDrawn = mergeCoverageStatus(AppState.lastPivosDataDrawn, result.pivos);
-      // No mobile, se a edição estiver ligada, redesenha tudo como
-      // editável em vez do modo "plano" — senão essa chamada (que
-      // roda toda vez que reavalia a cobertura, inclusive logo
-      // depois de criar um pivô novo) apagava o pino/alça dos pivôs
-      // que já estavam editáveis.
-      if ((typeof isMobileDrawMode == "function" && isMobileDrawMode()) && AppState.modoEdicaoPivos) {
-        typeof enablePivoEditingMode == "function" && enablePivoEditingMode();
-      } else {
-        drawPivos(AppState.lastPivosDataDrawn, false);
-      }
+      // Com a edição ligada, drawPivos já recria os pinos editáveis (sem
+      // mexer no desfazer). Antes, no celular, isto chamava
+      // enablePivoEditingMode, que zerava o histórico do desfazer a cada
+      // reavaliação e mostrava "Modo de edição ativado" de novo.
+      drawPivos(AppState.lastPivosDataDrawn, false);
     }
 
     if (result.bombas) {
@@ -654,8 +650,11 @@ function getEditablePivotIcon() {
 
 // Troca o ícone de todos os marcadores editáveis já em tela (sem
 // recriar nada) — chamada quando o "modo excluir" é ligado/desligado.
+// Só os pinos de EDIÇÃO: fora da edição o pivotsMap guarda os pontos
+// verde/vermelho normais, e trocá-los por pinos (botão "excluir" sempre
+// visível no celular) apagava a cor de cobertura até o próximo redesenho.
 function refreshPivotMarkerIcons() {
-  Object.values(AppState.pivotsMap || {}).forEach((marker) => marker && marker.setIcon(getEditablePivotIcon()));
+  Object.values(AppState.pivotsMap || {}).forEach((marker) => marker?.options?.pivotEditLayer && marker.setIcon(getEditablePivotIcon()));
 }
 
 function createEditablePivotMarker(pivotData) {
@@ -1004,6 +1003,13 @@ function desfazerUltimaAcao() {
       previousCircleCenter && (pivot.circle_center_lat = previousCircleCenter.lat, pivot.circle_center_lon = previousCircleCenter.lon);
       previousCoordenadas && (pivot.coordenadas = previousCoordenadas);
       marker.setLatLng(restoredLatLng);
+      // A alça de raio acompanha o centro no arrasto; no desfazer ficava
+      // para trás e o primeiro arrasto dela fazia o raio "pular".
+      const handle = (AppState.resizeHandlesMap || {})[pivotName];
+      if (handle) {
+        const radius = _getPivotRadius(pivot);
+        radius > 0 && handle.setLatLng(_getCircleCenter(pivot).destination(radius, _getResizeHandleBearing(pivot)));
+      }
       drawCirculos();
       mostrarMensagem(t("messages.success.action_undone_move", { pivot_name: pivotName }), "sucesso");
     }
