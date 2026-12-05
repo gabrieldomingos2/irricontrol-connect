@@ -349,6 +349,8 @@ async function handleConfirmRepetidoraClick() {
   AppState.templateSelecionado = document.getElementById("template-modelo").value;
   mostrarLoader(true);
 
+  // Só a repetidora criada NESTA chamada pode ser desfeita no erro.
+  let repeater = null;
   try {
     if (AppState.antenaGlobal && AppState.clickedCandidateData && AppState.clickedCandidateData.lat === AppState.antenaGlobal.lat && AppState.clickedCandidateData.lon === AppState.antenaGlobal.lon) {
       const updatedCandidate = { ...AppState.antenaGlobal, altura: alturaAntena, altura_receiver: alturaReceiver };
@@ -401,7 +403,7 @@ async function handleConfirmRepetidoraClick() {
       typeof handleSpecialMarkerSelection == "function" && handleSpecialMarkerSelection(event.target);
     });
 
-    const repeater = {
+    repeater = {
       id: nextId,
       marker,
       overlay: null,
@@ -479,11 +481,19 @@ async function handleConfirmRepetidoraClick() {
     fitMapToAllElements();
   } catch (err) {
     mostrarErroSeNaoAvisado(err, t("messages.errors.simulation_fail", { error: err.message }));
-    const failedRepeater = AppState.repetidoras.pop();
-    if (failedRepeater) {
-      failedRepeater.marker && map.removeLayer(failedRepeater.marker);
-      failedRepeater.label && map.removeLayer(failedRepeater.label);
-      AppState.marcadoresLegenda = AppState.marcadoresLegenda.filter((l) => l !== failedRepeater.label);
+    // Antes era AppState.repetidoras.pop(): se o erro vinha do ramo do estudo
+    // principal, removia do mapa uma repetidora que já existia. E o número e o
+    // overlay da que falhou ficavam presos.
+    if (repeater && !repeater.imagem_filename) {
+      const failed = repeater;
+      failed.marker && map.removeLayer(failed.marker);
+      failed.label && map.removeLayer(failed.label);
+      failed.overlay && map.removeLayer(failed.overlay);
+      document.getElementById(`rep-item-${failed.id}`)?.remove();
+      AppState.repetidoras = AppState.repetidoras.filter((r) => r !== failed);
+      AppState.marcadoresLegenda = AppState.marcadoresLegenda.filter((l) => l !== failed.label);
+      failed.overlay && (AppState.overlaysVisiveis = AppState.overlaysVisiveis.filter((o) => o !== failed.overlay));
+      AppState.idsDisponiveis.includes(failed.id) || (AppState.idsDisponiveis.push(failed.id), AppState.idsDisponiveis.sort((a, b) => a - b));
     }
   } finally {
     mostrarLoader(false);
