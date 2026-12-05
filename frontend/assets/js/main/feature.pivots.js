@@ -482,7 +482,11 @@ async function confirmAndDeletePivot(name, marker, undoBtn) {
     undoBtn && (undoBtn.disabled = false);
   }
 
-  map.removeLayer(marker);
+  // Enquanto o diálogo estava aberto os pinos podem ter sido recriados
+  // (reavaliação de cobertura): o `marker` recebido pode já ser um
+  // marcador antigo, fora do mapa. Remove o atual e, por garantia, o antigo.
+  const currentMarker = AppState.pivotsMap[name];
+  [currentMarker, marker].forEach((m) => m && map.hasLayer(m) && map.removeLayer(m));
   AppState.lastPivosDataDrawn = AppState.lastPivosDataDrawn.filter((p) => p.nome !== name);
   AppState.ciclosGlobais = AppState.ciclosGlobais.filter((c) => c.nome_original_circulo !== cicloName);
   drawCirculos();
@@ -626,6 +630,7 @@ function createEditablePivotMarker(pivotData) {
   let dragStartSnapshot = null;
 
   marker.on("dragstart", (event) => {
+    beginPivotHandleDrag();
     dragStartLatLng = event.target.getLatLng().clone();
     const pivot = AppState.lastPivosDataDrawn.find((p) => p.nome === name);
     pivot && (dragStartSnapshot = JSON.parse(JSON.stringify(pivot)));
@@ -660,11 +665,19 @@ function createEditablePivotMarker(pivotData) {
     dragStartLatLng = newLatLng.clone();
   });
 
-  marker.on("dragend", async (event) => {
+  marker.on("dragend", (event) => {
     const finalLatLng = event.target.getLatLng();
     const pivot = AppState.lastPivosDataDrawn.find((p) => p.nome === name);
 
-    if (pivot && dragStartSnapshot) {
+    // O pivô pode ter sido excluído enquanto o pino era arrastado.
+    if (!pivot) {
+      dragStartLatLng = null;
+      dragStartSnapshot = null;
+      endPivotHandleDrag();
+      return;
+    }
+
+    if (dragStartSnapshot) {
       const historyEntry = {
         type: "move",
         pivotName: name,
@@ -683,6 +696,7 @@ function createEditablePivotMarker(pivotData) {
     dragStartLatLng = null;
     dragStartSnapshot = null;
     drawCirculos();
+    endPivotHandleDrag();
   });
 
   marker.on("contextmenu", async (event) => {
@@ -728,6 +742,7 @@ function createResizeHandle(pivotData) {
   let dragStartAngles = null;
 
   handle.on("dragstart", () => {
+    beginPivotHandleDrag();
     const currentPivot = AppState.lastPivosDataDrawn.find((p) => p.nome === name);
     if (currentPivot) {
       dragStartRadius = typeof currentPivot.raio == "number" ? currentPivot.raio : null;
@@ -797,9 +812,31 @@ function createResizeHandle(pivotData) {
     dragStartRadius = null;
     dragStartCoords = null;
     dragStartAngles = null;
+    endPivotHandleDrag();
   });
 
   AppState.resizeHandlesMap[name] = handle;
+}
+
+// Enquanto um pino ou alça está sendo arrastado, NÃO dá pra recriar os
+// marcadores editáveis: remover o marcador no meio do arrasto faz o
+// Leaflet descartar o "dragend" dele, e aí pino e círculo ficavam
+// desalinhados e o movimento não entrava no desfazer. Um pedido de
+// rebuild que chegue nesse meio-tempo (ex.: resposta da reavaliação
+// de cobertura) fica pendente e roda logo depois de soltar.
+function beginPivotHandleDrag() {
+  AppState._pivotDragActive = true;
+}
+
+function endPivotHandleDrag() {
+  AppState._pivotDragActive = false;
+  if (!AppState._pivotRebuildPending) return;
+  AppState._pivotRebuildPending = false;
+  // Fora do handler do próprio "dragend", pra não remover o marcador
+  // enquanto o Leaflet ainda está disparando os eventos dele.
+  setTimeout(() => {
+    AppState.modoEdicaoPivos && !AppState._pivotDragActive && rebuildEditablePivotMarkers();
+  }, 0);
 }
 
 // Remove do mapa TODOS os controles de edição de pivô (pino vermelho e
@@ -819,12 +856,22 @@ function clearEditablePivotLayers() {
   const orphans = [];
   map.eachLayer((layer) => layer?.options?.pivotEditLayer && orphans.push(layer));
   orphans.forEach((layer) => map.removeLayer(layer));
+
+  // Os marcadores que estavam sendo arrastados acabaram de sair do mapa:
+  // o "dragend" deles não vai chegar, então não deixa a trava presa.
+  AppState._pivotDragActive = false;
+  AppState._pivotRebuildPending = false;
 }
 
 // (Re)cria os pinos/alças editáveis a partir de lastPivosDataDrawn sem
 // mexer no histórico de desfazer nem mostrar mensagem. drawPivos()
 // delega pra cá quando a edição está ligada.
 function rebuildEditablePivotMarkers() {
+  if (AppState._pivotDragActive) {
+    AppState._pivotRebuildPending = true;
+    return;
+  }
+
   AppState.marcadoresPivos.forEach((marker) => map.removeLayer(marker));
   AppState.marcadoresPivos = [];
 
