@@ -4,13 +4,23 @@ async function runTargetedDiagnostic(source) {
     return;
   }
 
-  AppState.visadaVisivel = true;
-  document.getElementById("btn-visada")?.classList.remove("opacity-50");
+  // Passa pelo setVisadaVisible pra o botão de visada refletir o estado real
+  // (antes só tirava uma classe que o botão nem usa e ele ficava "desligado").
+  typeof setVisadaVisible == "function" ? setVisadaVisible(true) : (AppState.visadaVisivel = true);
 
   const sourceName = getFormattedAntennaOrRepeaterName(source.isMainAntenna ? AppState.antenaGlobal : source);
   const sourceLatLng = source.marker ? source.marker.getLatLng() : L.latLng(source.lat, source.lon);
 
   mostrarLoader(true);
+  try {
+    await runDiagnosticTargets(source, sourceName, sourceLatLng);
+  } finally {
+    // Antes um erro no meio deixava o loader travado na tela.
+    mostrarLoader(false);
+  }
+}
+
+async function runDiagnosticTargets(source, sourceName, sourceLatLng) {
   AppState.visadaLayerGroup && AppState.visadaLayerGroup.clearLayers();
   AppState.linhasDiagnostico = [];
   AppState.marcadoresBloqueio = [];
@@ -31,7 +41,7 @@ async function runTargetedDiagnostic(source) {
     if (bomba.fora) {
       const marker = AppState.marcadoresBombas[index];
       marker && targets.push({
-        nome: `Irripump ${String(index + 1).padStart(2, "0")}`,
+        nome: bomba.nome || `Irripump ${String(index + 1).padStart(2, "0")}`,
         latlng: marker.getLatLng(),
         altura_receiver: defaultReceiverHeight
       });
@@ -47,7 +57,6 @@ async function runTargetedDiagnostic(source) {
     totalTargets > 0
       ? mostrarMensagem(t("messages.info.no_uncovered_targets_in_radius", { limit: `${radiusKm}km` }), "info")
       : mostrarMensagem(t("messages.info.no_uncovered_targets"), "sucesso");
-    mostrarLoader(false);
     return;
   }
 
@@ -89,7 +98,8 @@ async function runTargetedDiagnostic(source) {
     }
   }));
 
-  typeof lucide < "u" && lucide.createIcons();
-  mostrarLoader(false);
+  window.lucide?.createIcons?.();
+  // Linhas novas nascem visíveis; reaplica caso a visada tenha sido ocultada no meio.
+  typeof applyVisadaVisibility == "function" && applyVisadaVisibility();
   mostrarMensagem(t("messages.success.los_diagnostic_complete"), "sucesso");
 }
