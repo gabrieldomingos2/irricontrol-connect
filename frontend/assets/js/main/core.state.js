@@ -96,3 +96,12 @@ const AppState = {
     this.modoExcluirPivo = false;
   }
 };
+
+// Um `const` no topo de um script clássico NÃO vira window.AppState. Sem
+// esta linha existiam dois objetos: ui.js gravava templateOverrideEnabled
+// (Shift+A) neste AppState e o api.js lia de window.AppState — o cabeçalho
+// X-Template-Unlock nunca era enviado e o backend respondia 403.
+// (Se o Shift+A foi usado antes deste bundle carregar, o objeto provisório
+// criado por ensureAppState em ui.js guardou o estado: preserva.)
+window.AppState?.templateOverrideEnabled && (AppState.templateOverrideEnabled = true);
+window.AppState = AppState;

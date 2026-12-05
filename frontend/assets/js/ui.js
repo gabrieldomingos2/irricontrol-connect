@@ -20,6 +20,12 @@ const btnMoverPivoSemCirculo = document.getElementById("btn-mover-pivo-sem-circu
 let dicaLoaderInterval = null;
 let _hideMsgTimer = null;
 
+// Templates bloqueados no backend e estado do atalho Shift+A. Antes eram
+// globais implícitas: Shift+A antes de os templates carregarem dava
+// ReferenceError.
+let templateDisabledList = [];
+let templateOverrideEnabled = false;
+
 function showOverlay(el, { column = false, center = true } = {}) {
   if (!el) return;
   el.classList.remove("hidden");
@@ -34,9 +40,10 @@ function hideOverlay(el) {
   el.classList.remove("flex", "flex-col", "items-center", "justify-center");
 }
 
+// O AppState de verdade vem de core.state.js (bundle main-modules, que carrega
+// depois deste). Até ele existir, usa um objeto provisório em window.AppState.
 function ensureAppState() {
-  window.AppState || (window.AppState = {});
-  const state = window.AppState;
+  const state = typeof AppState !== "undefined" ? AppState : (window.AppState ||= {});
   state.lastPivosDataDrawn ??= [];
   state.lastBombasDataDrawn ??= [];
   state.repetidoras ??= [];
@@ -45,6 +52,7 @@ function ensureAppState() {
   state.antenaLegendasAtivas ??= true;
   state.modoEdicaoPivos ??= false;
   state.templateOverrideEnabled ??= false;
+  return state;
 }
 
 function showCustomConfirm(message, title = t("ui.titles.confirm_needed")) {
@@ -354,7 +362,7 @@ async function loadAndPopulateTemplates() {
 
     const disabled = Array.isArray(result?.disabled) ? result.disabled : [];
     templateDisabledList = disabled.slice();
-    templateOverrideEnabled = !!window.AppState?.templateOverrideEnabled;
+    templateOverrideEnabled = !!ensureAppState().templateOverrideEnabled;
     window.__templateAllList = templates;
 
     renderTemplateOptions(localStorage.getItem("templateSelecionado"));
@@ -674,9 +682,8 @@ function removeDrawingTooltip(mapInstance) {
 }
 
 function toggleTemplateOverrideShortcut() {
-  ensureAppState();
   templateOverrideEnabled = !templateOverrideEnabled;
-  AppState.templateOverrideEnabled = templateOverrideEnabled;
+  ensureAppState().templateOverrideEnabled = templateOverrideEnabled;
 
   // Liberou: mostra os bloqueados e já seleciona o primeiro deles (ex.: 100dBm).
   // Bloqueou: some com eles e volta pro template salvo / primeiro da lista.
