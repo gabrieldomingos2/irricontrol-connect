@@ -83,7 +83,8 @@ async def export_pdf_report_endpoint(
             payload.language,
         )
 
-        pdf_generator = pdf_service.PDFReportGenerator(lang=payload.language)
+        # Carregar as fontes TTF é I/O e CPU: fora do event loop.
+        pdf_generator = await run_in_threadpool(pdf_service.PDFReportGenerator, lang=payload.language)
 
         pdf_path = await run_in_threadpool(
             pdf_generator.generate_report,
@@ -162,7 +163,8 @@ async def export_bundle_endpoint(
             payload.language,
         )
 
-        pdf_generator = pdf_service.PDFReportGenerator(lang=payload.language)
+        # Carregar as fontes TTF é I/O e CPU: fora do event loop.
+        pdf_generator = await run_in_threadpool(pdf_service.PDFReportGenerator, lang=payload.language)
 
         pdf_path = await run_in_threadpool(
             pdf_generator.generate_report,

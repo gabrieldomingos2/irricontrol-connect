@@ -35,6 +35,16 @@ COLOR_TEXT_LIGHT = (255, 255, 255)
 # Formatting helper
 # ---------------------------------------------------------------------------
 
+def _is_fora(item: Dict[str, Any]) -> bool:
+    """
+    Fora de cobertura? "fora": null (não avaliado) conta como fora, igual à
+    chave ausente. Antes bool(None) virava False e o pivô não avaliado saía
+    como "com sinal" no relatório.
+    """
+    fora = item.get("fora")
+    return True if fora is None else bool(fora)
+
+
 def _fmt_coord(val: Optional[float], ndigits: int = 5) -> str:
     try:
         return f"{float(val):.{ndigits}f}"
@@ -212,7 +222,7 @@ class PDFReportGenerator:
             status_text = "*"
             status_color = (0, 0, 0)
         else:
-            fora = bool(item.get("fora", True))
+            fora = _is_fora(item)
             status_text = self.t("tooltips.out_of_signal") if fora else self.t("tooltips.in_signal")
             status_color = (255, 0, 0) if fora else (0, 128, 0)
 
@@ -297,13 +307,21 @@ class PDFReportGenerator:
             usable_w = self.pdf.w - self.pdf.l_margin - self.pdf.r_margin
             with Image.open(tmp_img_path) as im:
                 img_w_px, img_h_px = im.size
+            img_w = usable_w
             img_h = usable_w * img_h_px / img_w_px
 
             page_bottom = self.pdf.h - self.pdf.b_margin
+            # Mapa muito alto (tela de celular em pé) passava do fim da página
+            # mesmo numa página nova: limita à altura útil e centraliza.
+            max_h = page_bottom - self.pdf.t_margin
+            if img_h > max_h:
+                img_h = max_h
+                img_w = max_h * img_w_px / img_h_px
             if self.pdf.get_y() + img_h > page_bottom:
                 self.pdf.add_page()
 
-            self.pdf.image(str(tmp_img_path), x=self.pdf.l_margin, y=self.pdf.get_y(), w=usable_w)
+            img_x = self.pdf.l_margin + (usable_w - img_w) / 2
+            self.pdf.image(str(tmp_img_path), x=img_x, y=self.pdf.get_y(), w=img_w)
             self.pdf.set_y(self.pdf.get_y() + img_h + 3)
 
         except (ValueError, TypeError, binascii.Error) as e:
@@ -340,7 +358,7 @@ class PDFReportGenerator:
             self.pdf.ln(3)
 
             total_pivos = len(pivos_data)
-            fora_cobertura = sum(1 for p in pivos_data if p.get("fora", True))
+            fora_cobertura = sum(1 for p in pivos_data if _is_fora(p))
 
             total_repetidoras = 0
             total_centrais = 0
