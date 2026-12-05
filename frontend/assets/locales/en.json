@@ -306,6 +306,8 @@
       "delete_pivot_mode_off": "Delete pivot mode disabled."
     },
     "confirm": {
+      "remove_repeater": "Remove \"{name}\" and its simulated coverage? You will need to simulate again to recover it.",
+      "remove_main_study": "Remove the main study \"{name}\" and its simulated coverage? You will need to simulate again to recover it.",
       "remove_pivot": "Are you sure you want to remove the pivot \"{name}\" and its associated areas?",
       "remove_irripump": "Are you sure you want to remove the Irripump \"{name}\"?",
       "change_los_source": "SOURCE is already {sourceName}. Change to {newName}? Diagnostic lines will be removed."

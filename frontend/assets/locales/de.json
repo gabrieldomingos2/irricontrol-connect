@@ -305,6 +305,8 @@
       "delete_pivot_mode_off": "Pivot-löschen-Modus deaktiviert."
     },
     "confirm": {
+      "remove_repeater": "\"{name}\" und die simulierte Abdeckung entfernen? Zum Wiederherstellen muss erneut simuliert werden.",
+      "remove_main_study": "Hauptstudie \"{name}\" und die simulierte Abdeckung entfernen? Zum Wiederherstellen muss erneut simuliert werden.",
       "remove_pivot": "Sind Sie sicher, dass Sie den Pivot \"{name}\" und die zugehörigen Bereiche entfernen möchten?",
       "remove_irripump": "Sind Sie sicher, dass Sie den Irripump \"{name}\" entfernen möchten?",
       "change_los_source": "QUELLE ist bereits {sourceName}. Zu {newName} ändern? Diagnoselinien werden entfernt."

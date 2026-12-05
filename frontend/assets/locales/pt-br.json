@@ -305,6 +305,8 @@
         "delete_pivot_mode_off": "Modo de excluir pivô desativado."
     },
     "confirm": {
+        "remove_repeater": "Remover \"{name}\" e a cobertura simulada? Para recuperar será preciso simular de novo.",
+        "remove_main_study": "Remover o estudo principal \"{name}\" e a cobertura simulada? Para recuperar será preciso simular de novo.",
         "remove_pivot": "Tem certeza que deseja remover o pivô \"{name}\" e suas áreas associadas?",
         "remove_irripump": "Tem certeza que deseja remover o Irripump \"{name}\"?",
         "change_los_source": "ORIGEM já é {sourceName}. Alterar para {newName}? Linhas de diagnóstico serão removidas."

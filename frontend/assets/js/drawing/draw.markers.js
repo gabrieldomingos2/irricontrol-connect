@@ -491,7 +491,10 @@ function addRepetidoraNoPainel(repeater) {
     runTargetedDiagnostic?.(repeater);
   });
 
-  item.querySelector('[data-action="remover"]')?.addEventListener("click", () => {
+  item.querySelector('[data-action="remover"]')?.addEventListener("click", async () => {
+    // Remover a repetidora descarta a simulação (paga): pede confirmação.
+    if (!await showCustomConfirm(t("messages.confirm.remove_repeater", { name: getFormattedAntennaOrRepeaterName(repeater) }))) return;
+    if (!AppState.repetidoras.includes(repeater)) return; // removida enquanto o diálogo estava aberto
     repeater.marker && map.removeLayer(repeater.marker);
     repeater.overlay && map.removeLayer(repeater.overlay);
     repeater.label && map.removeLayer(repeater.label);
@@ -537,7 +540,10 @@ function addAntenaAoPainel(antenna) {
     runTargetedDiagnostic?.(antenna);
   });
 
-  item.querySelector('[data-action="remover"]')?.addEventListener("click", () => {
+  item.querySelector('[data-action="remover"]')?.addEventListener("click", async () => {
+    if (!AppState.antenaGlobal) return;
+    const name = getFormattedAntennaOrRepeaterName(AppState.antenaGlobal);
+    if (!await showCustomConfirm(t("messages.confirm.remove_main_study", { name }))) return;
     handleDeleteMainStudy();
   });
 

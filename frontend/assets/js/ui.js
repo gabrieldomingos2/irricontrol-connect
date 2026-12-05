@@ -61,7 +61,10 @@ function showCustomConfirm(message, title = t("ui.titles.confirm_needed")) {
   customConfirmTitle.innerHTML = `<i data-lucide="shield-question" class="w-6 h-6"></i> ${title}`;
   window.lucide?.createIcons?.();
   customConfirmMessage.textContent = message;
+  const previouslyFocused = document.activeElement;
   showOverlay(customConfirmOverlay);
+  // Foco inicial no OK: Tab leva ao Cancelar e o Enter respeita o botão focado.
+  customConfirmOkBtn?.focus({ preventScroll: true });
 
   return new Promise((resolve) => {
     let settled = false;
@@ -74,6 +77,8 @@ function showCustomConfirm(message, title = t("ui.titles.confirm_needed")) {
       customConfirmCancelBtn?.removeEventListener("click", onCancel);
       customConfirmOverlay?.removeEventListener("click", onOverlayClick);
       document.removeEventListener("keydown", onKeyDown);
+      // Devolve o foco para onde estava (teclado não "se perde" na página).
+      previouslyFocused && typeof previouslyFocused.focus == "function" && previouslyFocused.focus({ preventScroll: true });
       resolve(result);
     };
 
@@ -84,8 +89,10 @@ function showCustomConfirm(message, title = t("ui.titles.confirm_needed")) {
     };
     const onKeyDown = (event) => {
       if (event.key === "Enter") {
+        // Antes o Enter SEMPRE confirmava, mesmo com o Cancelar focado (Tab +
+        // Enter apagava). Agora vale o botão focado.
         event.preventDefault();
-        settle(true);
+        settle(document.activeElement !== customConfirmCancelBtn);
       } else if (event.key === "Escape") {
         event.preventDefault();
         settle(false);

@@ -305,6 +305,8 @@
       "delete_pivot_mode_off": "Modo de eliminar pivote desactivado."
     },
     "confirm": {
+      "remove_repeater": "¿Eliminar \"{name}\" y la cobertura simulada? Para recuperarla habrá que simular de nuevo.",
+      "remove_main_study": "¿Eliminar el estudio principal \"{name}\" y la cobertura simulada? Para recuperarla habrá que simular de nuevo.",
       "remove_pivot": "¿Está seguro de que desea eliminar el pivote \"{name}\" y sus áreas asociadas?",
       "remove_irripump": "¿Está seguro de que desea eliminar el Irripump \"{name}\"?",
       "change_los_source": "El ORIGEN ya es {sourceName}. ¿Cambiar a {newName}? Las líneas de diagnóstico se eliminarán."
