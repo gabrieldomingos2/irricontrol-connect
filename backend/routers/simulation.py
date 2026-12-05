@@ -149,7 +149,7 @@ def _template_unlock_requested(request: Request) -> bool:
 def _build_served_url(job_id: str, filename: str) -> str:
     """Builds the public image URL. In dev mode, returns a relative path."""
     backend_url = ""
-    if str(getattr(settings, "ENVIRONMENT", "")).lower() == "production":
+    if settings.IS_PRODUCTION:
         if getattr(settings, "BACKEND_PUBLIC_URL", None):
             backend_url = str(settings.BACKEND_PUBLIC_URL).rstrip("/")
     path_part = f"/{settings.STATIC_DIR_NAME}/{settings.IMAGENS_DIR_NAME}/{job_id}/{filename}"

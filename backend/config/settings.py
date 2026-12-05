@@ -12,12 +12,23 @@ from .templates import TemplateID, default_templates, I18N_KEYWORDS
 
 logger = logging.getLogger("irricontrol")
 
+# .env na raiz do projeto, independente da pasta de onde o uvicorn é iniciado
+# (antes o caminho era relativo e, iniciando de outra pasta, o .env era ignorado
+# em silêncio — e o servidor subia com as credenciais padrão).
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+# Valores de desenvolvimento que nunca podem valer fora de desenvolvimento.
+_DEV_ONLY_PASSWORDS = {"", "123", "your-password-here"}
+_DEV_ONLY_JWT_SECRETS = {"", "dev-secret-change-me"}
+_MIN_JWT_SECRET_LENGTH = 32
+_DEVELOPMENT_ENVIRONMENTS = {"development", "dev", "local"}
+
 
 class AppSettings(BaseSettings):
     """Configurações principais da aplicação."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(_PROJECT_ROOT / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -27,7 +38,9 @@ class AppSettings(BaseSettings):
     APP_VERSION: str = "2.2.0"
     API_V1_STR: str = "/api/v1"
     DEFAULT_TEMPLATE_ID: TemplateID = TemplateID.XBEE_PRO_900HP_90DBM
-    ENVIRONMENT: str = "development"
+    # Padrão "production" de propósito: se a variável faltar no servidor, vale
+    # a configuração segura. Na máquina local, declare ENVIRONMENT=development.
+    ENVIRONMENT: str = "production"
 
     # --- Auth (test environment) ---
     # Fixed admin credentials — override via .env in production.
@@ -57,10 +70,18 @@ class AppSettings(BaseSettings):
     BACKEND_PUBLIC_URL: Optional[HttpUrl] = None
 
     @property
+    def IS_DEVELOPMENT(self) -> bool:
+        return self.ENVIRONMENT.strip().lower() in _DEVELOPMENT_ENVIRONMENTS
+
+    @property
+    def IS_PRODUCTION(self) -> bool:
+        return self.ENVIRONMENT.strip().lower() == "production"
+
+    @property
     def ALLOWED_ORIGINS(self) -> list[str]:
         origins = [o.strip() for o in self.ALLOWED_ORIGINS_CSV.split(",") if o.strip()]
 
-        if self.ENVIRONMENT == "production":
+        if self.IS_PRODUCTION:
             prod_origins: list[str] = []
             if self.NETLIFY_APP_URL:
                 prod_origins.append(self.NETLIFY_APP_URL.strip().rstrip("/"))
@@ -230,21 +251,32 @@ class AppSettings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_production_secrets(self):
-        """Refuses to boot in production with dev-only auth defaults."""
-        if self.ENVIRONMENT != "production":
+        """
+        Recusa subir com as credenciais de desenvolvimento fora de
+        desenvolvimento. Falha FECHADA: só os ambientes declarados
+        explicitamente como desenvolvimento ("development", "dev", "local")
+        aceitam os padrões. Antes bastava ENVIRONMENT faltar ou vir escrito
+        diferente de "production" para o servidor aceitar admin/123 e um
+        segredo JWT público (com ele qualquer um forja um token válido).
+        """
+        if self.IS_DEVELOPMENT:
             return self
 
         weak: list[str] = []
-        if self.AUTH_ADMIN_PASSWORD == "123":
-            weak.append("AUTH_ADMIN_PASSWORD")
-        if self.AUTH_JWT_SECRET == "dev-secret-change-me":
-            weak.append("AUTH_JWT_SECRET")
+        if self.AUTH_ADMIN_PASSWORD.strip() in _DEV_ONLY_PASSWORDS:
+            weak.append("AUTH_ADMIN_PASSWORD (valor padrão de desenvolvimento)")
+        secret = self.AUTH_JWT_SECRET.strip()
+        if secret in _DEV_ONLY_JWT_SECRETS:
+            weak.append("AUTH_JWT_SECRET (valor padrão de desenvolvimento)")
+        elif len(secret) < _MIN_JWT_SECRET_LENGTH:
+            weak.append(f"AUTH_JWT_SECRET (menos de {_MIN_JWT_SECRET_LENGTH} caracteres)")
 
         if weak:
             raise ValueError(
                 "CONFIGURAÇÃO DE SEGURANÇA CRÍTICA AUSENTE: "
-                f"Em modo 'production', {', '.join(weak)} ainda está com o valor "
-                "de desenvolvimento. Defina um valor forte via .env antes de subir."
+                f"com ENVIRONMENT={self.ENVIRONMENT!r}, {'; '.join(weak)}. "
+                "Defina valores fortes nas variáveis de ambiente antes de subir "
+                "(ou use ENVIRONMENT=development só na máquina local)."
             )
         return self
 
