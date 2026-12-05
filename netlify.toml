@@ -1,6 +1,7 @@
 [build]
   base = "frontend"
-  command = "npm install && npm run build"
+  # npm ci: instala exatamente o package-lock.json (build reprodutível).
+  command = "npm ci && npm run build"
   publish = "."
 
 # ── Security headers ────────────────────────────────────────────────────────
@@ -18,8 +19,8 @@
     Cross-Origin-Resource-Policy = "cross-origin"
     Content-Security-Policy = """
       default-src 'self';
-      script-src 'self' https://unpkg.com https://cdn.jsdelivr.net https://api.mapbox.com;
-      style-src-elem 'self' https://unpkg.com https://api.mapbox.com https://cdn.jsdelivr.net;
+      script-src 'self' https://unpkg.com/leaflet@1.9.4/ https://unpkg.com/lucide@1.66.0/;
+      style-src-elem 'self' https://unpkg.com/leaflet@1.9.4/;
       style-src-attr 'unsafe-inline';
       img-src 'self' data: blob: https://irricontrol-connect.onrender.com https://*.mapbox.com https://*.openstreetmap.org https://*.tile.openstreetmap.org https://*.google.com https://*.googleapis.com;
       connect-src 'self' https://irricontrol-connect.onrender.com https://s3.amazonaws.com https://api.mapbox.com https://events.mapbox.com https://*.mapbox.com https://unpkg.com https://cdn.jsdelivr.net;
@@ -29,6 +30,7 @@
       frame-ancestors 'none';
       object-src 'none';
       base-uri 'self';
+      form-action 'self';
     """
 
 # ── Block sensitive project files ────────────────────────────────────────────
