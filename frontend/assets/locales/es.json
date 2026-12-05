@@ -252,6 +252,7 @@
       "los_need_one_signal_source": "Necesita seleccionar al menos el centro de un pivote con señal para ejecutar el análisis de visibilidad."
     },
     "info": {
+      "no_active_png_overlays": "No hay coberturas activas (antena/repetidora) para descargar.",
       "no_towers_found": "No se encontraron antenas en el KMZ. Agregue una manualmente haciendo clic en el mapa.",
       "los_mode_on": "Modo 'Analizar Ubicación de Repetidor' activado. Seleccione un pivote sin cobertura.",
       "los_mode_off_find_repeater": "Modo 'Analizar Ubicación de Repetidor' desactivado.",

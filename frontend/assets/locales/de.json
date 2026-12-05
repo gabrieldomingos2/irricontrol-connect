@@ -252,6 +252,7 @@
       "los_need_one_signal_source": "Sie müssen mindestens das Zentrum eines Pivots mit Signal auswählen, um die Sichtbarkeitsanalyse auszuführen."
     },
     "info": {
+      "no_active_png_overlays": "Keine aktiven Abdeckungen (Antenne/Repeater) zum Herunterladen.",
       "no_towers_found": "Keine Antennen in der KMZ gefunden. Fügen Sie eine manuell durch Klicken auf die Karte hinzu.",
       "los_mode_on": "Modus 'Repeater-Standort analysieren' aktiviert. Wählen Sie einen nicht abgedeckten Pivot.",
       "los_mode_off_find_repeater": "Modus 'Repeater-Standort analysieren' deaktiviert.",
