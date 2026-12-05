@@ -94,7 +94,7 @@ async def _save_upload_stream(upload: UploadFile, dst: Path, max_mb: int) -> int
                     finally:
                         dst.unlink(missing_ok=True)
                     raise HTTPException(status_code=413, detail=f"Arquivo excede {max_mb}MB")
-                f.write(chunk)
+                await run_in_threadpool(f.write, chunk)  # disco fora do event loop
     finally:
         await upload.close()
     return total
@@ -213,6 +213,10 @@ async def processar_kmz_endpoint(
                 detail=f"Erro interno ao processar o arquivo: {type(e).__name__} - {str(e)}",
             )
         raise HTTPException(status_code=500, detail="Erro interno ao processar o arquivo.")
+    finally:
+        # O arquivo enviado só serve para o parse: antes ficava no disco até a
+        # limpeza de 30 dias (dados do cliente guardados sem necessidade).
+        input_file_path.unlink(missing_ok=True)
 
 
 # simplekml numera os elementos com contadores globais de classe: duas

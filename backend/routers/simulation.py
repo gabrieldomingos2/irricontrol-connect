@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import List, Dict, Optional, Tuple, Literal
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from backend.config import settings
@@ -247,7 +248,7 @@ async def run_main_simulation_endpoint(payload: AntenaSimPayload, request: Reque
 
         job_image_dir = settings.IMAGENS_DIR_PATH / payload.job_id
         dest_image_path = job_image_dir / Path(imagem_filename).name
-        _copy_cached_with_json(cached_image_path, dest_image_path)
+        await run_in_threadpool(_copy_cached_with_json, cached_image_path, dest_image_path)
 
         imagem_servida_url = _build_served_url(payload.job_id, dest_image_path.name)
         overlay_info = {"imagem_path": dest_image_path, "bounds": bounds}
@@ -306,7 +307,7 @@ async def run_manual_simulation_endpoint(payload: ManualSimPayload, request: Req
 
         job_image_dir = settings.IMAGENS_DIR_PATH / payload.job_id
         dest_image_path = job_image_dir / imagem_filename
-        _copy_cached_with_json(cached_image_path, dest_image_path)
+        await run_in_threadpool(_copy_cached_with_json, cached_image_path, dest_image_path)
 
         imagem_servida_url = _build_served_url(payload.job_id, imagem_filename)
         logger.info("Manual simulation completed for session: %s", payload.job_id)
@@ -339,7 +340,7 @@ async def reevaluate_pivots_endpoint(payload: ReavaliarPayload):
         overlays_para_analise = []
         overlays_faltando: List[str] = []
         for o_data in payload.overlays or []:
-            imagem_path_servidor = _resolve_overlay_path(o_data.imagem, payload.job_id)
+            imagem_path_servidor = await run_in_threadpool(_resolve_overlay_path, o_data.imagem, payload.job_id)
             if imagem_path_servidor is None:
                 logger.warning("Image file '%s' not found (session %s). Skipping.", o_data.imagem, payload.job_id)
                 overlays_faltando.append(o_data.id or o_data.imagem)
@@ -413,7 +414,7 @@ async def find_repeater_sites_endpoint(payload: FindRepeaterSitesPayload):
 
         active_overlays_for_analysis = []
         for ov in payload.active_overlays:
-            ov_path = _resolve_overlay_path(ov.imagem, payload.job_id)
+            ov_path = await run_in_threadpool(_resolve_overlay_path, ov.imagem, payload.job_id)
             if ov_path is not None:
                 active_overlays_for_analysis.append({"id": ov.id, "imagem_path": ov_path, "bounds": ov.bounds})
         if not active_overlays_for_analysis:
