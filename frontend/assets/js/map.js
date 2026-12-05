@@ -109,6 +109,11 @@ function applyVisadaVisibility() {
         layer.setOpacity(opacity);
       } catch {}
       layer._image && (layer._image.style.pointerEvents = isVisible ? "auto" : "none");
+      // Marcadores (bloqueio/ponto mais alto) também têm setOpacity: sem isso,
+      // com a visada oculta eles continuavam clicáveis e abrindo tooltip.
+      layer._icon && (layer._icon.style.pointerEvents = isVisible ? "auto" : "none");
+      layer._shadow && (layer._shadow.style.pointerEvents = isVisible ? "auto" : "none");
+      !isVisible && typeof layer.closeTooltip == "function" && layer.closeTooltip();
       return;
     }
 
