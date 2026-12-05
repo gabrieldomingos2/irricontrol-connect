@@ -119,6 +119,7 @@ function drawAntenaCandidates(candidates) {
       alturaAntenaInput.value = suggestedHeight;
       alturaReceiverInput && (alturaReceiverInput.value = 3);
       AppState.clickedCandidateData = candidateData;
+      AppState.ultimoCliqueFoiSobrePivo = false;
 
       if (panel) {
         panel.classList.remove("hidden");
@@ -240,6 +241,10 @@ function drawPivos(pivots, useEditedPositions = false) {
         } else if (AppState.modoBuscaLocalRepetidora && typeof handlePivotSelectionForRepeaterSite == "function") {
           handlePivotSelectionForRepeaterSite(pivot, marker);
         } else {
+          // Alvo novo do painel: um candidato/antena clicado antes não pode
+          // continuar valendo (o "Confirmar" re-simulava o estudo principal
+          // em vez de criar a repetidora em cima do pivô).
+          AppState.clickedCandidateData = null;
           AppState.ultimoCliqueFoiSobrePivo = true;
           AppState.coordenadaClicada = event.latlng;
           typeof removePositioningMarker == "function" && removePositioningMarker();

@@ -8,6 +8,7 @@ function handleReconfigMainStudy() {
     alturaAntenaInput.value = AppState.antenaGlobal.altura;
     alturaReceiverInput.value = AppState.antenaGlobal.altura_receiver;
     AppState.clickedCandidateData = AppState.antenaGlobal;
+    AppState.ultimoCliqueFoiSobrePivo = false;
     AppState.coordenadaClicada = L.latLng(AppState.antenaGlobal.lat, AppState.antenaGlobal.lon);
     panel.classList.remove("hidden");
   }
@@ -47,7 +48,9 @@ function _mountMainStudy(candidate, imagemUrl, bounds) {
     bounds: bounds,
     imagem_filename: imagemFilename,
     type: candidate.type || "default",
-    original_name: candidate.nome,
+    // Ao reconfigurar, o candidato já é a antena atual (talvez renomeada):
+    // preserva o nome original, senão "Restaurar nome original" devolvia o manual.
+    original_name: candidate.original_name ?? candidate.nome,
     is_from_kmz: true,
     had_height_in_kmz: candidate.had_height_in_kmz || false
   };
@@ -871,6 +874,10 @@ function handleCoordinateSearch() {
     AppState.marcadorPosicionamento = L.marker(latLng, { icon: antenaIcon, interactive: true }).addTo(map);
     map.setView(latLng, 15);
     mostrarMensagem(t("messages.success.location_found"), "sucesso");
+    // A coordenada digitada é o alvo: nada de um clique anterior em torre,
+    // antena ou pivô pode continuar valendo.
+    AppState.clickedCandidateData = null;
+    AppState.ultimoCliqueFoiSobrePivo = false;
     AppState.coordenadaClicada = latLng;
     document.getElementById("painel-repetidora")?.classList.remove("hidden");
     input.value = "";
