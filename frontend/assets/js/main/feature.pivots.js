@@ -380,10 +380,21 @@ function finishPivotDrawConfirmation(isModeStillActive, toggleModeFn, stillActiv
 // resposta atrasada podia sobrescrever o resultado mais novo.
 let reevaluateRequestSeq = 0;
 
+// Descarta as reavaliações em andamento (a resposta delas é ignorada).
+// Usado no reset/novo KMZ e quando a simulação principal acabou de trazer
+// um status mais novo.
+function invalidatePendingReevaluations() {
+  reevaluateRequestSeq++;
+}
+
 async function reavaliarPivosViaAPI() {
   if (!AppState.jobId || AppState.lastPivosDataDrawn.length === 0 && AppState.lastBombasDataDrawn.length === 0) return;
 
   const mySeq = ++reevaluateRequestSeq;
+  // Uma resposta que chega depois de trocar de estudo (outro KMZ / reset)
+  // não pode pintar os pivôs do estudo novo — casam por nome ("Pivô 1"...).
+  const jobAtRequest = AppState.jobId;
+  const isStale = () => mySeq !== reevaluateRequestSeq || AppState.jobId !== jobAtRequest;
   const pivos = AppState.lastPivosDataDrawn.map((p) => ({
     nome: p.nome,
     lat: p.lat,
@@ -440,7 +451,7 @@ async function reavaliarPivosViaAPI() {
       signal_sources: signalSources
     };
     const result = await reevaluatePivots(requestPayload);
-    if (mySeq !== reevaluateRequestSeq) return; // já existe um pedido mais novo
+    if (isStale()) return; // já existe um pedido mais novo ou o estudo mudou
 
     // Alguma imagem de estudo não existe mais no servidor (reiniciou,
     // limpeza...): o resultado viria com tudo "sem sinal" mesmo debaixo do
@@ -470,7 +481,7 @@ async function reavaliarPivosViaAPI() {
 
     atualizarPainelDados();
   } catch (err) {
-    if (mySeq !== reevaluateRequestSeq) return;
+    if (isStale()) return;
     console.error("Erro ao reavaliar cobertura via API:", err);
     mostrarMensagem(t("messages.errors.reevaluate_fail", { error: err.message }), "erro");
   }

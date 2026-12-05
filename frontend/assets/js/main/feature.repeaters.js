@@ -161,6 +161,10 @@ async function startMainSimulation(candidate) {
 
     _mountMainStudy(candidate, result.imagem_salva, result.bounds);
 
+    // Este resultado é o mais novo: uma reavaliação pedida antes e que
+    // responda depois não pode sobrescrevê-lo.
+    typeof invalidatePendingReevaluations == "function" && invalidatePendingReevaluations();
+
     if (result.pivos) {
       AppState.lastPivosDataDrawn = mergeCoverageStatus(AppState.lastPivosDataDrawn, result.pivos);
       drawPivos(AppState.lastPivosDataDrawn, false);

@@ -401,6 +401,7 @@ async function handleResetClick(notify = true, { forUpload = false } = {}) {
   // Antes de zerar o estado: os modos de desenho/edição deixam listeners e
   // camadas no mapa que AppState.reset() não conhece.
   typeof teardownPivotDrawingModes == "function" && teardownPivotDrawingModes();
+  typeof invalidatePendingReevaluations == "function" && invalidatePendingReevaluations();
   clearMapLayers();
   AppState.reset();
   // Carregando KMZ: o /kmz/processar já cria o job; não precisa de sessão vazia.
