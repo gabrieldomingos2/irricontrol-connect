@@ -1,0 +1,16 @@
+# Configuração mínima do Ruff (lint do backend).
+# Rodar: .venv\Scripts\python.exe -m ruff check backend
+target-version = "py312"
+line-length = 120
+extend-exclude = ["backend/static", "backend/arquivos", "logs"]
+
+[lint]
+# E/W: pycodestyle (erros reais), F: pyflakes (nomes indefinidos, imports
+# não usados), B: bugbear (armadilhas comuns). Sem regras de estilo puro.
+select = ["E", "F", "W", "B"]
+ignore = [
+    "E501",  # linhas longas: o código tem tabelas/HTML; não vale um reformat gigante
+    "B008",  # Depends()/File() em default é o padrão do FastAPI
+    "B904",  # raise HTTPException dentro de except: padrão de rota, o log já guarda a causa
+    "B905",  # zip(strict=...): os pares têm o mesmo tamanho por construção
+]

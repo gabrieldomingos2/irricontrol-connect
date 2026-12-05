@@ -1,0 +1,4 @@
+# Ferramentas de desenvolvimento (não vão para o Render).
+-r requirements.txt
+ruff>=0.17
+pytest>=9.0

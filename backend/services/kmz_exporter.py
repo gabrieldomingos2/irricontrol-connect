@@ -9,7 +9,7 @@ from datetime import datetime
 from math import log10
 from pathlib import Path
 from shutil import copyfile
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, List, Optional, Tuple
 
 import simplekml
 from geopy.distance import geodesic
