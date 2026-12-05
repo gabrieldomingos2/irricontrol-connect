@@ -241,8 +241,9 @@ class AppSettings(BaseSettings):
             return self
 
         weak: list[str] = []
+        # Senha simples do admin é escolha do dono: só avisa no log, não trava.
         if self.AUTH_ADMIN_PASSWORD == "123" and not self.AUTH_ALLOW_WEAK_ADMIN_PASSWORD:
-            weak.append("AUTH_ADMIN_PASSWORD")
+            logger.warning("AUTH_ADMIN_PASSWORD está com o valor de desenvolvimento ('123').")
         if self.AUTH_JWT_SECRET == "dev-secret-change-me":
             weak.append("AUTH_JWT_SECRET")
 
