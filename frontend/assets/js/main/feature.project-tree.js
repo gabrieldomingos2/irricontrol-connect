@@ -602,7 +602,7 @@ function renamePivot(oldName, rawNewName) {
   (AppState.ciclosGlobais || []).forEach((c) => { c.nome_original_circulo === oldCiclo && (c.nome_original_circulo = newCiclo); });
   (AppState.currentProcessedKmzData?.ciclos || []).forEach((c) => { c.nome_original_circulo === oldCiclo && (c.nome_original_circulo = newCiclo); });
 
-  ["posicoesEditadas", "backupPosicoesPivos"].forEach((prop) => {
+  ["backupPosicoesPivos"].forEach((prop) => {
     const obj = AppState[prop];
     if (obj && Object.prototype.hasOwnProperty.call(obj, oldName)) {
       obj[newName] = obj[oldName];

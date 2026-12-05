@@ -147,7 +147,7 @@ function getSignalSourceName(closestSource) {
   return repeater ? getFormattedAntennaOrRepeaterName(repeater) : "";
 }
 
-function drawPivos(pivots, useEditedPositions = false) {
+function drawPivos(pivots) {
   if (!map || !Array.isArray(pivots)) return;
 
   // Edição ligada: redesenha como editável. Antes desenhava o modo
@@ -169,9 +169,7 @@ function drawPivos(pivots, useEditedPositions = false) {
 
   pivots.forEach((pivot) => {
     const color = pivot.fora ? "red" : "green";
-    const position = useEditedPositions && AppState.posicoesEditadas?.[pivot.nome]
-      ? L.latLng(AppState.posicoesEditadas[pivot.nome].lat, AppState.posicoesEditadas[pivot.nome].lng)
-      : L.latLng(pivot.lat, pivot.lon);
+    const position = L.latLng(pivot.lat, pivot.lon);
     const iconSize = getDynamicIconSize(map.getZoom());
 
     let markerClassName = "pivo-marker-container";

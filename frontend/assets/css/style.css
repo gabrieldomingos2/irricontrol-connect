@@ -1461,37 +1461,6 @@ input[type="file"].hidden {
   color: #B0BEC5;
 }
 
-/* Botão de remover candidato */
-.candidate-remove-btn {
-  position: absolute;
-  top: -9px;
-  right: -9px;
-
-  width: 18px;
-  height: 18px;
-  line-height: 17px;
-  text-align: center;
-
-  font-size: 14px;
-  font-weight: bold;
-  color: #fff;
-  background-color: #D32F2F;
-  border: 1px solid rgba(255, 255, 255, .4);
-  border-radius: 50%;
-  cursor: pointer;
-  z-index: 10;
-
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
-  transition:
-    background-color .2s ease,
-    transform .2s ease;
-}
-
-.candidate-remove-btn:hover {
-  background-color: #E57373;
-  transform: scale(1.1);
-}
-
 /* ============================================================
     🖱️ CURSORES / INTERAÇÃO
    ============================================================ */

@@ -523,7 +523,6 @@ function handleBuscarLocaisRepetidoraActivation() {
     document.getElementById("painel-repetidora")?.classList.add("hidden");
     map && (map.getContainer().style.cursor = "crosshair");
   } else {
-    AppState.xSelecionadoMarker && (map.removeLayer(AppState.xSelecionadoMarker), AppState.xSelecionadoMarker = null);
     mostrarMensagem(t("messages.info.los_mode_off_find_repeater"), "sucesso");
     mostrarMensagem(t("messages.info.find_repeater_long_process_warning"), "info");
     AppState.pivoAlvoParaLocalRepetidora = null;
@@ -546,7 +545,6 @@ async function handlePivotSelectionForRepeaterSite(pivotData, marker) {
     return;
   }
 
-  AppState.xSelecionadoMarker && (map.removeLayer(AppState.xSelecionadoMarker), AppState.xSelecionadoMarker = null);
   AppState.pivoAlvoParaLocalRepetidora = {
     nome: pivotData.nome,
     lat: marker.getLatLng().lat,

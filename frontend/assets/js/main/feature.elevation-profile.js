@@ -76,7 +76,7 @@ function setupElevationPanelResize() {
     dragging = true;
     const panel = document.getElementById("ep-panel");
     startY = e.clientY;
-    startH = panel.offsetHeight; // px do CSS (o app aplica escala na UI — ver ui_scale.js)
+    startH = panel.offsetHeight; // px do CSS (o app aplica escala na UI — ver transform no style.css)
     scale = panel.getBoundingClientRect().height / (panel.offsetHeight || 1) || 1;
     handle.setPointerCapture(e.pointerId);
     document.body.classList.add("ep-resizing");

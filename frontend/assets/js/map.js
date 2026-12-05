@@ -46,7 +46,6 @@ function initMap() {
   AppState.visadaLayerGroup = L.layerGroup().addTo(map);
   AppState.antenaCandidatesLayerGroup = L.layerGroup().addTo(map);
 
-  typeof criarGradienteVisada == "function" && criarGradienteVisada();
 
   window.candidateRepeaterSitesLayerGroup || (window.candidateRepeaterSitesLayerGroup = L.layerGroup().addTo(map));
 
@@ -59,7 +58,6 @@ function initMap() {
     console.error("Botão #btn-visada não encontrado.");
   }
 
-  setupCandidateRemovalListener();
 
   map.on("zoomend", () => {
     if (typeof updatePivotIcons == "function") {
@@ -147,39 +145,6 @@ function applyVisadaVisibility() {
 
 function toggleVisada() {
   setVisadaVisible(!AppState.visadaVisivel);
-}
-
-function setupCandidateRemovalListener() {
-  if (!map) {
-    console.error("Mapa não inicializado.");
-    return;
-  }
-
-  map.on("click", function(event) {
-    const target = event.originalEvent?.target;
-    if (!target || !target.classList || !target.classList.contains("candidate-remove-btn")) {
-      return;
-    }
-
-    const markerId = target.dataset.markerId;
-    if (!markerId) return;
-
-    L.DomEvent.stop(event);
-
-    if (window.candidateRepeaterSitesLayerGroup) {
-      const layersToRemove = [];
-      window.candidateRepeaterSitesLayerGroup.eachLayer((layer) => {
-        layer?.options?.customId === markerId && layersToRemove.push(layer);
-      });
-
-      if (layersToRemove.length) {
-        layersToRemove.forEach((layer) => window.candidateRepeaterSitesLayerGroup.removeLayer(layer));
-        typeof mostrarMensagem == "function" && mostrarMensagem(t("messages.success.repeater_suggestion_removed"), "sucesso");
-      } else {
-        console.warn("Nenhuma camada encontrada para remover:", markerId);
-      }
-    }
-  });
 }
 
 window.initMap = initMap;

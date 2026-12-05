@@ -476,32 +476,6 @@ async function captureMapSnapshot() {
   }
 }
 
-function criarGradienteVisada(gradientId = "gradient-visada") {
-  const overlayPane = map.getPane("overlayPane");
-  let svg = overlayPane.querySelector("svg");
-
-  if (!svg) {
-    const tempLine = L.polyline([[0, 0], [0, 0]]).addTo(map);
-    svg = overlayPane.querySelector("svg");
-    map.removeLayer(tempLine);
-    if (!svg) return;
-  }
-
-  if (svg.querySelector(`#${gradientId}`)) return;
-
-  let defs = svg.querySelector("defs");
-  if (!defs) {
-    defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
-    svg.insertBefore(defs, svg.firstChild);
-  }
-
-  const gradient = document.createElementNS("http://www.w3.org/2000/svg", "linearGradient");
-  gradient.setAttribute("id", gradientId);
-  gradient.setAttribute("gradientUnits", "userSpaceOnUse");
-  gradient.innerHTML = '<stop offset="0%" stop-color="green"/><stop offset="50%" stop-color="yellow"/><stop offset="100%" stop-color="red"/>';
-  defs.appendChild(gradient);
-}
-
 function drawVisadaComGradiente(fromLatLng, toLatLng) {
   return L.polyline([fromLatLng, toLatLng], {
     color: "yellow",

@@ -333,7 +333,7 @@
     _bind() {
       const cv = this.cv;
       // Converte o mouse (px de tela) pra px do CSS do canvas. Sem isso, com a
-      // escala da UI do app (ui_scale.js, ~0.8) a linha ficava atrás do mouse.
+      // escala da UI do app (transform: scale(0.8) no style.css) a linha ficava atrás do mouse.
       const xOf = (e) => {
         const r = cv.getBoundingClientRect();
         const k = r.width ? cv.clientWidth / r.width : 1;

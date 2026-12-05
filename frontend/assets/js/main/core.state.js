@@ -40,7 +40,6 @@ const AppState = {
   idsDisponiveis: [],
   marcadoresLegenda: [],
   marcadoresBombas: [],
-  posicoesEditadas: {},
   overlaysVisiveis: [],
   linhasDiagnostico: [],
   marcadoresBloqueio: [],
@@ -88,7 +87,6 @@ const AppState = {
     this.idsDisponiveis = [];
     this.marcadoresLegenda = [];
     this.marcadoresBombas = [];
-    this.posicoesEditadas = {};
     this.overlaysVisiveis = [];
     this.linhasDiagnostico = [];
     this.marcadoresBloqueio = [];

@@ -198,13 +198,6 @@ async function getTemplates() {
   }
 }
 
-async function getMapboxToken() {
-  return apiRequest("/simulation/mapbox_token").catch((err) => {
-    console.warn("Falha ao buscar token do Mapbox:", err.message);
-    throw err;
-  });
-}
-
 async function getElevationProfile(payload) {
   return apiRequest("/simulation/elevation_profile", {
     method: "POST",
@@ -276,23 +269,6 @@ async function findHighPointsForRepeater(payload) {
     err.notified = true; // quem chamou não precisa avisar de novo
     throw err;
   });
-}
-
-async function exportPdfReport(payload, fileHandle) {
-  try {
-    const response = await apiRequest("/report/pdf_export", {
-      method: "POST",
-      body: JSON.stringify(payload),
-      expects: "blob"
-    });
-    const filename = parseFilenameFromContentDisposition(response.headers.get("content-disposition"), "relatorio-irricontrol.pdf");
-    const blob = await response.blob();
-    await saveBlobToTarget(fileHandle, blob, filename);
-  } catch (err) {
-    notify(safeT("messages.errors.pdf_export_fail", { error: err.message }), "erro");
-    err.notified = true; // quem chamou não precisa avisar de novo
-    throw err;
-  }
 }
 
 async function exportBundle(payload, fileHandle) {

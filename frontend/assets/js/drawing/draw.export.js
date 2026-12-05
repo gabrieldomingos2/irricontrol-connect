@@ -26,5 +26,4 @@ function registerDrawingExports() {
   window.removeTempSector = removeTempSector;
   window.drawTempPacman = drawTempPacman;
   window.removeTempPacman = removeTempPacman;
-  window.criarGradienteVisada = criarGradienteVisada;
 }
