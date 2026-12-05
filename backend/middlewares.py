@@ -27,6 +27,44 @@ def _user_from_scope(scope: Scope) -> str | None:
     return str(user) if user else None
 
 
+# Maior corpo de requisição aceito. O maior caso legítimo é o upload de KMZ
+# (50 MB, ver routers/kmz.py) mais o overhead do multipart. Sem isso o
+# servidor gravava o corpo INTEIRO em arquivo temporário antes de a rota
+# conseguir recusar o tamanho.
+MAX_REQUEST_BODY_BYTES = 60 * 1024 * 1024
+
+
+class BodySizeLimitMiddleware:
+    """Recusa (413) requisições cujo Content-Length passa do limite, antes de ler o corpo."""
+
+    def __init__(self, app: Any, max_bytes: int = MAX_REQUEST_BODY_BYTES):
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope.get("type") == "http":
+            for key, value in scope.get("headers", []):
+                if key == b"content-length":
+                    try:
+                        too_big = int(value) > self.max_bytes
+                    except ValueError:
+                        too_big = False
+                    if too_big:
+                        body = b'{"detail":"Arquivo ou requisicao grande demais."}'
+                        await send({
+                            "type": "http.response.start",
+                            "status": 413,
+                            "headers": [
+                                (b"content-type", b"application/json"),
+                                (b"content-length", str(len(body)).encode()),
+                            ],
+                        })
+                        await send({"type": "http.response.body", "body": body})
+                        return
+                    break
+        await self.app(scope, receive, send)
+
+
 class RequestContextMiddleware:
     """
     Middleware ASGI:

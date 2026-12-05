@@ -17,7 +17,7 @@ from backend.auth.deps import require_auth
 from backend.auth.router import router as auth_router
 from backend.config import settings
 from backend.logging_config import setup_logging
-from backend.middlewares import RequestContextMiddleware
+from backend.middlewares import BodySizeLimitMiddleware, RequestContextMiddleware
 from backend.routers import kmz, report, simulation, tiles
 from backend.services.cleanup_service import run_periodic_cleanup
 
@@ -112,6 +112,10 @@ app = FastAPI(
 # ---------------------------------------------------------------------------
 # Middleware
 # ---------------------------------------------------------------------------
+# Adicionado ANTES do CORS (fica por dentro dele): assim o 413 sai com os
+# cabeçalhos de CORS e o navegador mostra o erro de verdade.
+app.add_middleware(BodySizeLimitMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.ALLOWED_ORIGINS,

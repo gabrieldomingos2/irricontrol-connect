@@ -172,9 +172,11 @@ async def processar_kmz_endpoint(
             total_bytes / (1024 * 1024),
         )
 
+        # O KML é lido UMA vez e a mesma árvore serve para as entidades e
+        # para as coberturas (antes era lido duas vezes inteiro na memória).
+        kml_root = await run_in_threadpool(kmz_parser.load_kml_root, str(input_file_path))
         antenas, pivos, ciclos, bombas = await run_in_threadpool(
-            kmz_parser.parse_gis_file,
-            str(input_file_path), str(job_input_dir), lang=language
+            kmz_parser.parse_gis_root, kml_root, language
         )
 
         # KMZ exportado pelo app: traz de volta as coberturas (PNG verdes).
@@ -183,7 +185,7 @@ async def processar_kmz_endpoint(
         try:
             coberturas = await run_in_threadpool(
                 kmz_parser.extract_coverage_overlays,
-                str(input_file_path), str(settings.IMAGENS_DIR_PATH / job_id)
+                str(input_file_path), str(settings.IMAGENS_DIR_PATH / job_id), kml_root,
             )
             for cob in coberturas:
                 cob["imagem_salva"] = _build_served_url(job_id, cob["imagem_filename"])

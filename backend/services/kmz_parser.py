@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import logging
 import math
@@ -14,6 +15,7 @@ from statistics import mean
 from typing import List, Tuple, Dict, Optional, TypedDict, Union
 
 import numpy as np
+from PIL import Image
 from shapely.geometry import Polygon, Point
 from shapely.strtree import STRtree
 from shapely.ops import unary_union
@@ -53,8 +55,9 @@ CORNER_ANGLE_THRESHOLD: float = 30.0
 # Max allowed sharp corners: circle=0, sector=1-3, rectangle=4, polygon=many.
 CIRCLE_MAX_SHARP_CORNERS: int = 3
 HEIGHT_REGEX = re.compile(r"[\s-]*(\d+)\s*(m|metros|м)\s*$", re.IGNORECASE)
-# KML de fazenda real fica na casa de poucos MB; 200MB já é folga de sobra.
-MAX_KML_UNCOMPRESSED_BYTES: int = 200 * 1024 * 1024
+# KML de fazenda real fica na casa de poucos MB. O limite antigo (200 MB) virava
+# uma árvore XML de vários GB na memória — a instância tem só 512 MB.
+MAX_KML_UNCOMPRESSED_BYTES: int = 30 * 1024 * 1024
 
 
 # ---------------------------------------------------------------------------
@@ -621,25 +624,52 @@ def _reconstruct_wedge_pivots(
     return reconstructed
 
 
-def _extract_kml_from_zip(caminho_kmz: Path, pasta_extracao: Path) -> Path:
+def _kml_member_name(names: List[str]) -> Optional[str]:
+    """O KML principal do KMZ: 'doc.kml' na raiz (padrão do Google Earth) ou o primeiro .kml."""
+    for n in names:
+        if n.lower() == "doc.kml":
+            return n
+    return next((n for n in names if n.lower().endswith(".kml")), None)
+
+
+def load_kml_root(caminho_gis_str: str) -> ET.Element:
     """
-    Extrai o primeiro .kml encontrado dentro do .kmz.
+    Lê o KML (direto ou de dentro do KMZ) UMA vez e devolve a raiz já sem
+    namespaces. O KML do KMZ é lido direto do zip, sem extrair para o disco
+    (antes sobravam pastas vazias do job quando o KML estava numa subpasta).
     """
+    caminho_gis = Path(caminho_gis_str)
+    suffix = caminho_gis.suffix.lower()
+    too_big = "O KML é grande demais para ser processado."
     try:
-        pasta_extracao.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(caminho_kmz, "r") as kmz_file:
-            kml_file_name = next((f for f in kmz_file.namelist() if f.lower().endswith(".kml")), None)
-            if not kml_file_name:
-                raise FileParseError("Nenhum arquivo .kml encontrado dentro do KMZ.")
-            # O upload é limitado a 50MB compactado, mas um KMZ malicioso
-            # ("zip bomb") pode descompactar para vários GB e lotar o disco.
-            if kmz_file.getinfo(kml_file_name).file_size > MAX_KML_UNCOMPRESSED_BYTES:
-                raise FileParseError("O KML dentro do KMZ é grande demais para ser processado.")
-            caminho_kml_extraido = Path(kmz_file.extract(kml_file_name, path=pasta_extracao))
-            logger.info("  -> Arquivo KML '%s' extraído para '%s'", kml_file_name, caminho_kml_extraido)
-            return caminho_kml_extraido
-    except zipfile.BadZipFile:
-        raise FileParseError(f"Arquivo KMZ '{caminho_kmz.name}' inválido ou corrompido.")
+        if suffix == ".kmz":
+            logger.info("Processando arquivo KMZ: %s", caminho_gis.name)
+            try:
+                with zipfile.ZipFile(caminho_gis, "r") as kmz_file:
+                    kml_name = _kml_member_name(kmz_file.namelist())
+                    if not kml_name:
+                        raise FileParseError("Nenhum arquivo .kml encontrado dentro do KMZ.")
+                    # O upload é limitado a 50 MB compactado, mas um KMZ
+                    # malicioso ("zip bomb") pode descompactar para vários GB.
+                    # O ZipExtFile também corta a leitura no tamanho declarado.
+                    if kmz_file.getinfo(kml_name).file_size > MAX_KML_UNCOMPRESSED_BYTES:
+                        raise FileParseError(too_big)
+                    with kmz_file.open(kml_name) as kml_fh:
+                        root = ET.parse(kml_fh).getroot()
+            except zipfile.BadZipFile:
+                raise FileParseError(f"Arquivo KMZ '{caminho_gis.name}' inválido ou corrompido.")
+        elif suffix == ".kml":
+            logger.info("Processando arquivo KML direto: %s", caminho_gis.name)
+            if caminho_gis.stat().st_size > MAX_KML_UNCOMPRESSED_BYTES:
+                raise FileParseError(too_big)
+            root = ET.parse(str(caminho_gis)).getroot()
+        else:
+            raise FileParseError("Formato de arquivo não suportado. Envie um arquivo .kml ou .kmz.")
+    except ET.ParseError as e:
+        raise FileParseError(f"Arquivo KML mal formatado ou corrompido: {e}")
+
+    _strip_namespaces(root)
+    return root
 
 
 # ---------------------------------------------------------------------------
@@ -647,6 +677,12 @@ def _extract_kml_from_zip(caminho_kmz: Path, pasta_extracao: Path) -> Path:
 # ---------------------------------------------------------------------------
 MAX_OVERLAYS_PER_KMZ: int = 50
 MAX_OVERLAY_PNG_BYTES: int = 40 * 1024 * 1024
+# Soma dos PNGs de um KMZ: PNGs "vazios" comprimem muito, então 50 deles de
+# 40 MB cabiam num upload de 50 MB e gravavam 2 GB em disco.
+MAX_TOTAL_OVERLAY_BYTES: int = 150 * 1024 * 1024
+# Dimensão máxima de cada PNG. Na reavaliação a imagem vira RGBA na memória
+# (4 bytes/pixel): um PNG de 12000x8000 com menos de 1 MB alocava ~480 MB.
+MAX_OVERLAY_PIXELS: int = 25_000_000
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _HEIGHT_CELL_REGEX = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*m\s*$", re.IGNORECASE)
 _TD_REGEX = re.compile(r"<td[^>]*>(.*?)</td>", re.IGNORECASE | re.DOTALL)
@@ -704,7 +740,19 @@ def _first_point_placemark(container: Optional[ET.Element]) -> Optional[ET.Eleme
     return None
 
 
-def extract_coverage_overlays(caminho_kmz_str: str, pasta_imagens_job_str: str) -> List[Dict[str, object]]:
+def _png_pixel_count(data: bytes) -> Optional[int]:
+    """Largura x altura lidas só do cabeçalho do PNG (sem decodificar a imagem)."""
+    try:
+        with Image.open(io.BytesIO(data)) as img:
+            w, h = img.size
+            return int(w) * int(h)
+    except Exception:
+        return None
+
+
+def extract_coverage_overlays(
+    caminho_kmz_str: str, pasta_imagens_job_str: str, root: Optional[ET.Element] = None
+) -> List[Dict[str, object]]:
     """
     Lê os GroundOverlay (PNG de cobertura) de um KMZ e copia cada PNG para a
     pasta de imagens do job, com o .json de bounds ao lado. É o mesmo formato
@@ -713,6 +761,8 @@ def extract_coverage_overlays(caminho_kmz_str: str, pasta_imagens_job_str: str) 
     Para cada cobertura, procura o ponto da antena/repetidora na mesma pasta
     do KML (é assim que o kmz_exporter grava). Devolve uma lista na ordem do
     arquivo: a 1ª é a antena principal quando o KMZ veio do app.
+
+    `root` é a raiz já lida por load_kml_root (evita ler o KML duas vezes).
     """
     caminho_kmz = Path(caminho_kmz_str)
     pasta_imagens = Path(pasta_imagens_job_str)
@@ -720,14 +770,12 @@ def extract_coverage_overlays(caminho_kmz_str: str, pasta_imagens_job_str: str) 
         return []
 
     coberturas: List[Dict[str, object]] = []
+    total_bytes = 0
     try:
+        if root is None:
+            root = load_kml_root(caminho_kmz_str)
         with zipfile.ZipFile(caminho_kmz, "r") as kmz_file:
             names = kmz_file.namelist()
-            kml_name = next((n for n in names if n.lower().endswith(".kml")), None)
-            if not kml_name or kmz_file.getinfo(kml_name).file_size > MAX_KML_UNCOMPRESSED_BYTES:
-                return []
-            root = ET.fromstring(kmz_file.read(kml_name))
-            _strip_namespaces(root)
             parent_of = {child: parent for parent in root.iter() for child in parent}
 
             for idx, go in enumerate(root.iter("GroundOverlay")):
@@ -752,12 +800,23 @@ def extract_coverage_overlays(caminho_kmz_str: str, pasta_imagens_job_str: str) 
                 member = _find_zip_member(names, href_el.text)
                 if not member or not member.lower().endswith(".png"):
                     continue
-                if kmz_file.getinfo(member).file_size > MAX_OVERLAY_PNG_BYTES:
+                member_size = kmz_file.getinfo(member).file_size
+                if member_size > MAX_OVERLAY_PNG_BYTES:
                     logger.warning("PNG '%s' grande demais no KMZ; ignorado.", member)
                     continue
+                if total_bytes + member_size > MAX_TOTAL_OVERLAY_BYTES:
+                    logger.warning("Coberturas do KMZ passaram de %d MB no total: o resto foi ignorado.",
+                                   MAX_TOTAL_OVERLAY_BYTES // (1024 * 1024))
+                    break
                 data = kmz_file.read(member)
                 if not data.startswith(PNG_SIGNATURE):
                     continue
+                pixels = _png_pixel_count(data)
+                if pixels is None or pixels > MAX_OVERLAY_PIXELS:
+                    logger.warning("PNG '%s' inválido ou com dimensões grandes demais (%s px); ignorado.",
+                                   member, pixels)
+                    continue
+                total_bytes += len(data)
 
                 # Ponto da antena: mesma pasta do overlay; se não houver, a pasta acima.
                 folder = parent_of.get(go)
@@ -798,7 +857,7 @@ def extract_coverage_overlays(caminho_kmz_str: str, pasta_imagens_job_str: str) 
                     "altura_receiver": altura_rx,
                     "folder_name": folder_name,
                 })
-    except (zipfile.BadZipFile, ET.ParseError, OSError) as e:
+    except (zipfile.BadZipFile, ET.ParseError, OSError, FileParseError) as e:
         logger.warning("Não foi possível ler as coberturas do KMZ '%s': %s", caminho_kmz.name, e)
         return coberturas
 
@@ -861,18 +920,20 @@ def _parse_placemark_data(placemark_node: ET.Element) -> Optional[Dict[str, Unio
 
 
 def parse_gis_file(
-    caminho_gis_str: str, pasta_extracao_str: str, lang: str = "pt-br"
+    caminho_gis_str: str, lang: str = "pt-br"
+) -> Tuple[List[AntenaData], List[PivoData], List[CicloData], List[BombaData]]:
+    """Lê um KML/KMZ do disco e identifica as entidades (ver parse_gis_root)."""
+    return parse_gis_root(load_kml_root(caminho_gis_str), lang)
+
+
+def parse_gis_root(
+    root: ET.Element, lang: str = "pt-br"
 ) -> Tuple[List[AntenaData], List[PivoData], List[CicloData], List[BombaData]]:
     """
-    Lê um KML/KMZ, identifica entidades e retorna listas de dados.
-
-    COMPORTAMENTO:
-    - Continua funcionando igual para KMZ simples (fazenda manda pivôs desenhados).
+    Identifica antenas, pivôs, ciclos e bombas a partir da raiz do KML já lida
+    por load_kml_root.
     """
     t = i18n_service.get_translator(lang)
-    caminho_gis = Path(caminho_gis_str)
-    pasta_extracao = Path(pasta_extracao_str)
-    pasta_extracao.mkdir(parents=True, exist_ok=True)
 
     antenas_list: List[AntenaData] = []
     pivos_de_pontos_list: List[PivoData] = []
@@ -880,9 +941,6 @@ def parse_gis_file(
     bombas_list: List[BombaData] = []
     pontas_retas_map: Dict[str, CoordsDict] = {}
     polygon_fragments_list: List[List[List[float]]] = []
-
-    caminho_kml_a_ser_lido: Optional[Path] = None
-    kml_extraido_path_temp: Optional[Path] = None
 
     # As palavras-chave passam pela MESMA normalização dos nomes (sem isso
     # "caixa d'água" nunca batia, porque o apóstrofo some do nome).
@@ -898,138 +956,115 @@ def parse_gis_file(
     logger.debug("Usando keywords para Pivôs: %s", pivo_kws)
     logger.debug("Usando keywords para Bombas: %s", bomba_kws)
 
-    try:
-        if caminho_gis.suffix.lower() == ".kmz":
-            logger.info("Processando arquivo KMZ: %s", caminho_gis.name)
-            kml_extraido_path_temp = _extract_kml_from_zip(caminho_gis, pasta_extracao)
-            caminho_kml_a_ser_lido = kml_extraido_path_temp
-        elif caminho_gis.suffix.lower() == ".kml":
-            logger.info("Processando arquivo KML direto: %s", caminho_gis.name)
-            caminho_kml_a_ser_lido = caminho_gis
+    pivot_num_regex = re.compile(r"(?:piv(?:o|ô|ot)?|пивот)\s*(\d+)", re.IGNORECASE)
+    # Some farms export pivot points as "PC01", "PC 04" (Ponto de Controle /
+    # Pivô Central) instead of "Pivô N". Recognized as a pivot fallback so
+    # the original field numbering survives instead of being dropped and
+    # later re-numbered sequentially/arbitrarily by orphan-circle naming.
+    pivot_pc_regex = re.compile(r"^pc\s*(\d+)$", re.IGNORECASE)
+    bomba_name_regex = re.compile(r"^(casa\s+de\s+bomba|pump\s+house|bomba\s*\d*)$", re.IGNORECASE)
+
+    for placemark_node in root.iter("Placemark"):
+        parsed_data = _parse_placemark_data(placemark_node)
+        if not parsed_data:
+            continue
+
+        nome_original = str(parsed_data["nome_original"])
+        coords = parsed_data["coordenadas_lista"]
+        geo_type = str(parsed_data["geometry_type"])
+
+        match = HEIGHT_REGEX.search(nome_original)
+        if match:
+            altura = int(match.group(1))
+            had_height = True
+            nome_limpo_para_keywords = nome_original[: match.start()].strip()
         else:
-            raise FileParseError("Formato de arquivo não suportado. Envie um arquivo .kml ou .kmz.")
+            altura = None
+            had_height = False
+            nome_limpo_para_keywords = nome_original
 
-        try:
-            tree = ET.parse(str(caminho_kml_a_ser_lido))
-        except ET.ParseError as e:
-            raise FileParseError(f"Arquivo KML mal formatado ou corrompido: {e}")
+        nome_norm = normalizar_nome(nome_limpo_para_keywords)
 
-        root = tree.getroot()
-        _strip_namespaces(root)
+        if geo_type == "Point" and coords:
+            lat, lon = coords[0][0], coords[0][1]
+            eh_pivo = bool(
+                any(kw in nome_norm for kw in pivo_kws)
+                or pivot_num_regex.search(nome_original)
+                or pivot_pc_regex.match(nome_original.strip())
+            )
+            eh_bomba = bool(any(kw in nome_norm for kw in bomba_kws) or bomba_name_regex.search(nome_original))
+            antena_forte = any(kw in nome_norm for kw in antena_fortes)
+            antena_fraca = any(kw in nome_norm for kw in antena_kws)
 
-        pivot_num_regex = re.compile(r"(?:piv(?:o|ô|ot)?|пивот)\s*(\d+)", re.IGNORECASE)
-        # Some farms export pivot points as "PC01", "PC 04" (Ponto de Controle /
-        # Pivô Central) instead of "Pivô N". Recognized as a pivot fallback so
-        # the original field numbering survives instead of being dropped and
-        # later re-numbered sequentially/arbitrarily by orphan-circle naming.
-        pivot_pc_regex = re.compile(r"^pc\s*(\d+)$", re.IGNORECASE)
-        bomba_name_regex = re.compile(r"^(casa\s+de\s+bomba|pump\s+house|bomba\s*\d*)$", re.IGNORECASE)
-
-        for placemark_node in root.iter("Placemark"):
-            parsed_data = _parse_placemark_data(placemark_node)
-            if not parsed_data:
-                continue
-
-            nome_original = str(parsed_data["nome_original"])
-            coords = parsed_data["coordenadas_lista"]
-            geo_type = str(parsed_data["geometry_type"])
-
-            match = HEIGHT_REGEX.search(nome_original)
-            if match:
-                altura = int(match.group(1))
-                had_height = True
-                nome_limpo_para_keywords = nome_original[: match.start()].strip()
-            else:
-                altura = None
-                had_height = False
-                nome_limpo_para_keywords = nome_original
-
-            nome_norm = normalizar_nome(nome_limpo_para_keywords)
-
-            if geo_type == "Point" and coords:
-                lat, lon = coords[0][0], coords[0][1]
-                eh_pivo = bool(
-                    any(kw in nome_norm for kw in pivo_kws)
-                    or pivot_num_regex.search(nome_original)
-                    or pivot_pc_regex.match(nome_original.strip())
+            # Ordem: palavra forte de antena > pivô > bomba > palavra fraca de antena.
+            if antena_forte or (antena_fraca and not eh_pivo and not eh_bomba):
+                antenas_list.append({
+                    "lat": lat, "lon": lon, "altura": altura,
+                    "had_height_in_kmz": had_height, "altura_receiver": DEFAULT_RECEIVER_HEIGHT,
+                    "nome": nome_original,
+                })
+            elif eh_pivo:
+                final_pivo_name = nome_original
+                match_pivot_num = pivot_num_regex.search(nome_original) or pivot_pc_regex.match(
+                    nome_original.strip()
                 )
-                eh_bomba = bool(any(kw in nome_norm for kw in bomba_kws) or bomba_name_regex.search(nome_original))
-                antena_forte = any(kw in nome_norm for kw in antena_fortes)
-                antena_fraca = any(kw in nome_norm for kw in antena_kws)
+                if match_pivot_num:
+                    pivo_num = match_pivot_num.group(1)
+                    final_pivo_name = f"{t('entity_names.pivot')} {pivo_num}"
+                pivos_de_pontos_list.append({
+                    "nome": final_pivo_name, "lat": lat, "lon": lon,
+                    "type": "pivo", "tipo": None, "coordenadas": None,
+                })
+            elif eh_bomba:
+                final_bomba_name = t("entity_names.irripump")
+                bombas_list.append({"nome": final_bomba_name, "lat": lat, "lon": lon, "type": "bomba"})
+            elif any(kw in nome_norm for kw in PONTA_RETA_KEYWORDS):
+                pontas_retas_map[nome_norm] = {"lat": lat, "lon": lon}
 
-                # Ordem: palavra forte de antena > pivô > bomba > palavra fraca de antena.
-                if antena_forte or (antena_fraca and not eh_pivo and not eh_bomba):
-                    antenas_list.append({
-                        "lat": lat, "lon": lon, "altura": altura,
-                        "had_height_in_kmz": had_height, "altura_receiver": DEFAULT_RECEIVER_HEIGHT,
-                        "nome": nome_original,
-                    })
-                elif eh_pivo:
-                    final_pivo_name = nome_original
-                    match_pivot_num = pivot_num_regex.search(nome_original) or pivot_pc_regex.match(
-                        nome_original.strip()
-                    )
-                    if match_pivot_num:
-                        pivo_num = match_pivot_num.group(1)
-                        final_pivo_name = f"{t('entity_names.pivot')} {pivo_num}"
-                    pivos_de_pontos_list.append({
-                        "nome": final_pivo_name, "lat": lat, "lon": lon,
-                        "type": "pivo", "tipo": None, "coordenadas": None,
-                    })
-                elif eh_bomba:
-                    final_bomba_name = t("entity_names.irripump")
-                    bombas_list.append({"nome": final_bomba_name, "lat": lat, "lon": lon, "type": "bomba"})
-                elif any(kw in nome_norm for kw in PONTA_RETA_KEYWORDS):
-                    pontas_retas_map[nome_norm] = {"lat": lat, "lon": lon}
-
-            elif geo_type in ["LineString", "Polygon"] and len(coords) >= 3:
-                is_circular = _eh_forma_circular(coords)
-                if not is_circular:
-                    if geo_type == "Polygon":
-                        # Not circular alone — may be one slice of a pivot that
-                        # third-party CAD tools export as several adjacent wedges.
-                        polygon_fragments_list.append(coords)
-                    logger.debug(
-                        "  -> Skipping shape '%s' (%d vertices) — failed circularity check.",
-                        nome_original,
-                        len(coords),
-                    )
-                elif geo_type == "LineString":
-                    # LineString must also close on itself to be a circle/arc
-                    if eh_um_circulo(coords):
-                        ciclos_list.append({"nome_original_circulo": nome_original, "coordenadas": coords})
-                else:  # Polygon
+        elif geo_type in ["LineString", "Polygon"] and len(coords) >= 3:
+            is_circular = _eh_forma_circular(coords)
+            if not is_circular:
+                if geo_type == "Polygon":
+                    # Not circular alone — may be one slice of a pivot that
+                    # third-party CAD tools export as several adjacent wedges.
+                    polygon_fragments_list.append(coords)
+                logger.debug(
+                    "  -> Skipping shape '%s' (%d vertices) — failed circularity check.",
+                    nome_original,
+                    len(coords),
+                )
+            elif geo_type == "LineString":
+                # LineString must also close on itself to be a circle/arc
+                if eh_um_circulo(coords):
                     ciclos_list.append({"nome_original_circulo": nome_original, "coordenadas": coords})
+            else:  # Polygon
+                ciclos_list.append({"nome_original_circulo": nome_original, "coordenadas": coords})
 
-        if polygon_fragments_list:
-            reconstructed_ciclos = _reconstruct_wedge_pivots(polygon_fragments_list)
-            if reconstructed_ciclos:
-                logger.info(
-                    "  -> Reconstructed %d pivot(s) from %d unnamed polygon fragment(s) "
-                    "(e.g. sector exports from third-party CAD tools).",
-                    len(reconstructed_ciclos),
-                    len(polygon_fragments_list),
-                )
-                ciclos_list.extend(reconstructed_ciclos)
+    if polygon_fragments_list:
+        reconstructed_ciclos = _reconstruct_wedge_pivots(polygon_fragments_list)
+        if reconstructed_ciclos:
+            logger.info(
+                "  -> Reconstructed %d pivot(s) from %d unnamed polygon fragment(s) "
+                "(e.g. sector exports from third-party CAD tools).",
+                len(reconstructed_ciclos),
+                len(polygon_fragments_list),
+            )
+            ciclos_list.extend(reconstructed_ciclos)
 
-        # ------------------------------
-        # Fluxo normal (KMZ simples)
-        # ------------------------------
-        ciclos_list = _deduplicate_concentric_shapes(ciclos_list)
+    # ------------------------------
+    # Fluxo normal (KMZ simples)
+    # ------------------------------
+    ciclos_list = _deduplicate_concentric_shapes(ciclos_list)
 
-        _tornar_nomes_unicos(pivos_de_pontos_list)
+    _tornar_nomes_unicos(pivos_de_pontos_list)
 
-        nome_base_pivo_traduzido = t("entity_names.pivot")
-        pivos_finais_list = _consolidate_pivos(
-            pivos_de_pontos_list, ciclos_list, pontas_retas_map, nome_base_pivo_traduzido
-        )
+    nome_base_pivo_traduzido = t("entity_names.pivot")
+    pivos_finais_list = _consolidate_pivos(
+        pivos_de_pontos_list, ciclos_list, pontas_retas_map, nome_base_pivo_traduzido
+    )
 
-        logger.info(
-            "File processing complete (simple parser): %d antennas, %d pivots, %d cycles, %d pumps.",
-            len(antenas_list), len(pivos_finais_list), len(ciclos_list), len(bombas_list),
-        )
-        return antenas_list, pivos_finais_list, ciclos_list, bombas_list
-
-    finally:
-        if kml_extraido_path_temp and kml_extraido_path_temp.exists():
-            kml_extraido_path_temp.unlink(missing_ok=True)
+    logger.info(
+        "File processing complete (simple parser): %d antennas, %d pivots, %d cycles, %d pumps.",
+        len(antenas_list), len(pivos_finais_list), len(ciclos_list), len(bombas_list),
+    )
+    return antenas_list, pivos_finais_list, ciclos_list, bombas_list
