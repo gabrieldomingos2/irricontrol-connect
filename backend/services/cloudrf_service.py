@@ -140,7 +140,11 @@ def _num(value: float) -> float | int:
 # Uma trava por chave de cache: dois pedidos IGUAIS ao mesmo tempo (duplo
 # clique, duas abas) faziam duas simulações pagas na CloudRF. Agora o segundo
 # espera o primeiro e reaproveita o resultado.
-_sim_locks: Dict[str, asyncio.Lock] = {}
+# chave do cache -> [lock, nº de requisições usando/esperando]. O contador
+# decide quando apagar a entrada: antes ela era removida assim que o lock
+# ficava livre, mesmo com outra requisição na fila; uma terceira criava um
+# lock NOVO e rodava em paralelo -> a mesma simulação (paga) saía 2x.
+_sim_locks: Dict[str, list] = {}
 
 
 def _read_cache_entry(cache_file_path: Path) -> Optional[dict]:
@@ -302,7 +306,9 @@ async def run_cloudrf_simulation(
     except Exception:
         pass
 
-    lock = _sim_locks.setdefault(cache_hash, asyncio.Lock())
+    entry = _sim_locks.setdefault(cache_hash, [asyncio.Lock(), 0])
+    entry[1] += 1
+    lock = entry[0]
     try:
         async with lock:
             cached = _read_cache_entry(cache_file_path)
@@ -313,7 +319,8 @@ async def run_cloudrf_simulation(
                 lat, lon, altura, rx_alt, template_id, is_repeater, tpl, cache_file_path, tpl_fingerprint
             )
     finally:
-        if not lock.locked():
+        entry[1] -= 1
+        if entry[1] <= 0 and _sim_locks.get(cache_hash) is entry:
             _sim_locks.pop(cache_hash, None)
 
 
@@ -376,9 +383,13 @@ async def _perform_simulation_and_save_to_cache(
     # imagem é servida com cache "immutable" no navegador, então mudar um
     # parâmetro do template precisa gerar um arquivo com OUTRO nome.
     altura_str = str(altura).replace(".", "_")
+    # Mesma representação da chave do cache. Antes era "{:.1f}": Rx 3.04 e
+    # 3.0 são chaves diferentes mas geravam o MESMO arquivo, e uma
+    # simulação sobrescrevia a imagem da outra.
+    rx_str = str(receiver_alt).replace(".", "_")
     cfg_suffix = f"_cfg{tpl_fingerprint[:8]}" if tpl_fingerprint else ""
     imagem_filename = (
-        f"{prefix}_{template_name_safe}_tx{altura_str}m_rx{receiver_alt:.1f}m"
+        f"{prefix}_{template_name_safe}_tx{altura_str}m_rx{rx_str}m"
         f"_lat{lat_str}_lon{lon_str}{cfg_suffix}.png"
     )
     local_img = settings.SIMULATIONS_CACHE_PATH / imagem_filename
