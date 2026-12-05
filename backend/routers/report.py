@@ -188,7 +188,7 @@ async def export_bundle_endpoint(
             repetidoras_data=payload.repetidoras_data_kmz,
         )
         try:
-            kmz_path, kmz_filename = await run_in_threadpool(build_kmz_file, kmz_payload)
+            kmz_path, kmz_filename, _omitidas = await run_in_threadpool(build_kmz_file, kmz_payload)
         except Exception:
             pdf_path.unlink(missing_ok=True)  # não deixa o PDF órfão se o KMZ falhar
             raise

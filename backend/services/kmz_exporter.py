@@ -178,6 +178,17 @@ def _get_formatted_entity_name_for_backend(
 # KML helpers
 # ---------------------------------------------------------------------------
 
+def _fmt_height(value: Any) -> str:
+    """Altura para a tabela: "12m", "12.5m" ou "N/A" (antes um None virava "Nonem")."""
+    if isinstance(value, bool) or value is None or value == "":
+        return "N/A"
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return "N/A"
+    return f"{num:g}m"
+
+
 def _create_html_description_table(
     entity_data: dict, template: Any, file_id_info: str, colour_key_filename: str, t: Callable
 ) -> str:
@@ -195,7 +206,10 @@ def _create_html_description_table(
 
     file_id_safe = html.escape(str(file_id_info))
 
-    rx_alt = getattr(template.receiver, "alt", "N/A")
+    # Altura do receptor usada NA simulação; a do template é só o padrão.
+    rx_alt = entity_data.get("altura_receiver")
+    if rx_alt is None or rx_alt == "":
+        rx_alt = getattr(template.receiver, "alt", None)
     rx_gain = getattr(template.receiver, "rxg", "N/A")
     rx_sens = getattr(template.receiver, "rxs", None) or getattr(getattr(template, "receiver", None), "rxs", None)
     if rx_sens is None:
@@ -210,9 +224,9 @@ def _create_html_description_table(
         <tr><td bgcolor="#f2f2f2"><b>{t("kml.table.erp")}</b></td><td>{erp_str}</td></tr>
         <tr><td bgcolor="#f2f2f2"><b>{t("kml.table.eirp")}</b></td><td>{eirp_str}</td></tr>
         <tr><td bgcolor="#f2f2f2"><b>{t("kml.table.tx_lat_lon")}</b></td><td>{lat_str}, {lon_str}</td></tr>
-        <tr><td bgcolor="#f2f2f2"><b>{t("kml.table.tx_height")}</b></td><td>{entity_data.get("altura", "N/A")}m</td></tr>
+        <tr><td bgcolor="#f2f2f2"><b>{t("kml.table.tx_height")}</b></td><td>{_fmt_height(entity_data.get("altura"))}</td></tr>
         <tr><td bgcolor="#f2f2f2"><b>{t("kml.table.tx_antenna")}</b></td><td>Pattern: DIPOLE.ANT<br>Azimuth: 0°<br>Tilt: 0°<br>Polarisation: v<br>Gain: {txg_dbi} dBi</td></tr>
-        <tr><td bgcolor="#f2f2f2"><b>{t("kml.table.rx_height")}</b></td><td>{rx_alt}m</td></tr>
+        <tr><td bgcolor="#f2f2f2"><b>{t("kml.table.rx_height")}</b></td><td>{_fmt_height(rx_alt)}</td></tr>
         <tr><td bgcolor="#f2f2f2"><b>{t("kml.table.rx_sensitivity")}</b></td><td>{rx_sens} dBm</td></tr>
         <tr><td bgcolor="#f2f2f2"><b>{t("kml.table.rx_gain")}</b></td><td>{rx_gain} dBi</td></tr>
         <tr><td bgcolor="#f2f2f2"><b>{t("kml.table.modulation")}</b></td><td>CW</td></tr>
@@ -299,7 +313,7 @@ def _add_repeaters(
 
         pnt = sub.newpoint(name=nome_formatado, coords=[(lon, lat)])
         pnt.description = _create_html_description_table(
-            {"lat": lat, "lon": lon, "altura": altura_repetidora},
+            {"lat": lat, "lon": lon, "altura": altura_repetidora, "altura_receiver": item.get("altura_receiver")},
             template,
             f"{ts_prefix}{i + 1}_{template.id}",
             desc_name,
@@ -359,8 +373,9 @@ def _add_secondary_folders(doc, pivos, ciclos, bombas, style, t: Callable):
                     pol.style.linestyle.color = simplekml.Color.red
                     pol.style.linestyle.width = 4
                     nomes_pivos_manuais.add(pivo_nome)
-            except KeyError as e:
-                logger.warning("Missing data for pivot area '%s': %s. Skipping.", pivo_nome, e)
+            except (KeyError, TypeError, ValueError) as e:
+                # TypeError: campo presente mas None (ex.: raio vazio) derrubava o export inteiro.
+                logger.warning("Missing/invalid data for pivot area '%s': %s. Skipping.", pivo_nome, e)
 
     if ciclos:
         logger.info("Exporting %d circular pivot areas.", len(ciclos))
@@ -381,7 +396,11 @@ def _add_secondary_folders(doc, pivos, ciclos, bombas, style, t: Callable):
                     if tinha_prefixo else nome_ciclo_original.strip()
                 )
                 pol = f_areas.newpolygon(name=nome_area)
-                pol.outerboundaryis = [(lon, lat, 0) for lat, lon in coords]
+                ring = [(lon, lat, 0) for lat, lon in coords]
+                # KML exige anel fechado (último ponto = primeiro).
+                if ring[0] != ring[-1]:
+                    ring.append(ring[0])
+                pol.outerboundaryis = ring
                 pol.style.polystyle.fill = 0
                 pol.style.linestyle.color = simplekml.Color.red
                 pol.style.linestyle.width = 4

@@ -198,6 +198,9 @@
       "template_unlocked": "Plantilla Brazil V6 100dBm liberada temporalmente en esta sesión.",
       "template_locked": "Plantilla Brazil V6 100dBm bloqueada nuevamente."
     },
+    "warnings": {
+        "kmz_overlays_omitted": "{count} cobertura(s) de repetidora no pudieron incluirse en el KMZ. Simúlelas de nuevo."
+    },
     "errors": {
         "app_start_fail": "No se pudo cargar la aplicación. Verifique la conexión. ¿Recargar la página ahora?",
         "session_expired": "Sesion expirada. Inicie sesion de nuevo.",

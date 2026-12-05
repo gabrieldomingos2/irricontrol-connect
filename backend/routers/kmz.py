@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import json
 import logging
+import threading
 import uuid
 import zipfile
 from datetime import datetime
@@ -26,7 +27,7 @@ from pydantic import BaseModel
 
 from backend.config import settings
 from backend.services import kmz_parser, kmz_exporter
-from backend.routers.simulation import _build_served_url
+from backend.routers.simulation import _build_served_url, _resolve_overlay_path
 from backend.services.i18n_service import i18n_service
 from backend.exceptions import FileParseError
 from backend.routers.validators import ensure_valid_job_id, safe_filename
@@ -214,13 +215,38 @@ async def processar_kmz_endpoint(
         raise HTTPException(status_code=500, detail="Erro interno ao processar o arquivo.")
 
 
-def build_kmz_file(payload: ExportPayload) -> tuple[Path, str]:
+# simplekml numera os elementos com contadores globais de classe: duas
+# exportações em paralelo (threadpool) podiam gerar ids repetidos no KML.
+_SIMPLEKML_LOCK = threading.Lock()
+
+# Caracteres de controle são inválidos em XML 1.0: um nome colado com eles
+# derrubava a exportação (o simplekml passa o XML pelo minidom, que recusa).
+_XML_INVALID_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def _strip_xml_invalid(value: Any) -> Any:
+    """Remove caracteres de controle de todas as strings (dicts/listas aninhados)."""
+    if isinstance(value, str):
+        return _XML_INVALID_CHARS.sub("", value)
+    if isinstance(value, dict):
+        return {k: _strip_xml_invalid(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_strip_xml_invalid(v) for v in value]
+    return value
+
+
+def build_kmz_file(payload: ExportPayload) -> tuple[Path, str, list[str]]:
     """
     Constrói o arquivo KMZ a partir do payload de exportação e devolve
-    (caminho_do_arquivo, nome_do_arquivo). Função síncrona, reutilizada
-    tanto pelo endpoint `/kmz/exportar` quanto pelo bundle PDF+KMZ.
+    (caminho_do_arquivo, nome_do_arquivo, coberturas_omitidas). Função
+    síncrona, reutilizada pelo `/kmz/exportar` e pelo bundle PDF+KMZ.
     """
     job_id = ensure_valid_job_id(payload.job_id)
+    payload = payload.model_copy(update={
+        field: _strip_xml_invalid(getattr(payload, field))
+        for field in ("antena_principal_data", "pivos_data", "ciclos_data",
+                      "bombas_data", "repetidoras_data", "document_name")
+    })
     job_input_dir = settings.ARQUIVOS_DIR_PATH / job_id
     job_images_dir = settings.IMAGENS_DIR_PATH / job_id
     _ensure_dir(job_input_dir)
@@ -238,6 +264,23 @@ def build_kmz_file(payload: ExportPayload) -> tuple[Path, str]:
         rep_limpa["imagem"] = safe_filename(rep.get("imagem"))
         repetidoras_data.append(rep_limpa)
 
+    # Imagens que sumiram da pasta do job (reinício/limpeza) voltam do cache
+    # da CloudRF, como no reevaluate. Antes a antena principal dava 404 e a
+    # repetidora era omitida do KMZ sem aviso.
+    if imagem_principal:
+        _resolve_overlay_path(imagem_principal, job_id)
+    for rep in repetidoras_data:
+        rep.get("imagem") and _resolve_overlay_path(rep["imagem"], job_id)
+    omitidas = [
+        str(rep.get("nome") or rep["imagem"])
+        for rep in repetidoras_data
+        if rep.get("imagem") and not (
+            (job_images_dir / rep["imagem"]).is_file()
+            and (job_images_dir / rep["imagem"]).with_suffix(".json").is_file()
+        )
+    ]
+    omitidas and logger.warning("KMZ export (job %s): coberturas omitidas: %s", job_id, omitidas)
+
     if payload.antena_principal_data and imagem_principal and bounds_principal:
         logger.info(" -> Antena principal detectada no payload. Verificando arquivos...")
         caminho_imagem_principal = job_images_dir / imagem_principal
@@ -254,6 +297,18 @@ def build_kmz_file(payload: ExportPayload) -> tuple[Path, str]:
 
     t = i18n_service.get_translator(payload.language)
     nome_documento = _sanitize_document_name(payload.document_name) or t("kml.main_name")
+    _SIMPLEKML_LOCK.acquire()
+    try:
+        return _build_kmz_locked(payload, job_input_dir, job_images_dir, imagem_principal,
+                                 bounds_principal_data, repetidoras_data, selected_template,
+                                 t, nome_documento, omitidas)
+    finally:
+        _SIMPLEKML_LOCK.release()
+
+
+def _build_kmz_locked(payload, job_input_dir, job_images_dir, imagem_principal,
+                      bounds_principal_data, repetidoras_data, selected_template,
+                      t, nome_documento, omitidas) -> tuple[Path, str, list[str]]:
     kml = simplekml.Kml(name=nome_documento)
 
     # Sufixo único no disco: duas exportações no mesmo segundo não se atropelam.
@@ -295,7 +350,7 @@ def build_kmz_file(payload: ExportPayload) -> tuple[Path, str]:
         raise
     finally:
         caminho_kml_temp.unlink(missing_ok=True)
-    return caminho_kmz_final, nome_kmz_final
+    return caminho_kmz_final, nome_kmz_final, omitidas
 
 
 @router.post("/exportar")
@@ -304,7 +359,7 @@ async def exportar_kmz_endpoint(payload: ExportPayload, background_tasks: Backgr
     logger.info("Starting KMZ export for job: %s in language: '%s'", payload.job_id, payload.language)
 
     try:
-        caminho_kmz_final, nome_kmz_final = await run_in_threadpool(build_kmz_file, payload)
+        caminho_kmz_final, nome_kmz_final, omitidas = await run_in_threadpool(build_kmz_file, payload)
 
         logger.info("  -> Exportação KMZ concluída.")
         # Apaga o KMZ do disco depois de enviado (antes ficava até a limpeza de 30 dias).
@@ -315,6 +370,8 @@ async def exportar_kmz_endpoint(payload: ExportPayload, background_tasks: Backgr
             media_type="application/vnd.google-earth.kmz",
             filename=nome_kmz_final,
             background=background_tasks,
+            # Quantas coberturas de repetidora ficaram de fora (o front avisa).
+            headers={"X-Kmz-Omitted": str(len(omitidas))},
         )
 
     except FileNotFoundError as fnfe:

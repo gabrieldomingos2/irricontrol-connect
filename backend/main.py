@@ -123,7 +123,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
     # Sem isso o navegador esconde o header e o nome do arquivo baixado cai sempre no padrão.
-    expose_headers=["Content-Disposition"],
+    expose_headers=["Content-Disposition", "X-Kmz-Omitted"],
 )
 
 app.add_middleware(RequestContextMiddleware)

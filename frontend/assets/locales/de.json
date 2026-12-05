@@ -198,6 +198,9 @@
       "template_unlocked": "Template Brazil V6 100dBm für diese Sitzung vorübergehend freigeschaltet.",
       "template_locked": "Template Brazil V6 100dBm wieder gesperrt."
     },
+    "warnings": {
+        "kmz_overlays_omitted": "{count} Repeater-Abdeckung(en) konnten nicht in die KMZ aufgenommen werden. Bitte erneut simulieren."
+    },
     "errors": {
         "app_start_fail": "Die Anwendung konnte nicht geladen werden. Prüfen Sie die Verbindung. Seite jetzt neu laden?",
         "session_expired": "Sitzung abgelaufen. Bitte erneut anmelden.",

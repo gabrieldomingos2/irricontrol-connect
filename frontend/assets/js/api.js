@@ -256,6 +256,10 @@ async function exportKmz(payload, fileHandle) {
     const filename = parseFilenameFromContentDisposition(response.headers.get("content-disposition"), "estudo-irricontrol.kmz");
     const blob = await response.blob();
     await saveBlobToTarget(fileHandle, blob, filename);
+    // O backend avisa quantas coberturas de repetidora não puderam entrar
+    // (imagem sumiu do servidor e do cache); antes ficavam de fora em silêncio.
+    const omitted = parseInt(response.headers.get("x-kmz-omitted") || "0", 10);
+    omitted > 0 && notify(tOr("messages.warnings.kmz_overlays_omitted", "{count} cobertura(s) de repetidora não puderam ser incluídas no KMZ. Simule-as de novo.").replace("{count}", omitted), "info");
   } catch (err) {
     notify(tOr("messages.errors.kmz_export_fail", "Falha ao exportar KMZ: {error}").replace("{error}", err.message), "erro");
     err.notified = true; // quem chamou não precisa avisar de novo
