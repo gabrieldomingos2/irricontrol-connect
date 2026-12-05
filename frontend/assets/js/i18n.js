@@ -37,7 +37,10 @@ function interpolate(text, params = {}) {
   if (typeof text != "string") return text;
   return Object.keys(params).reduce((result, key) => {
     const pattern = new RegExp(`\\{${key}\\}`, "g");
-    return result.replace(pattern, String(params[key]));
+    // Função como substituto: assim "$&", "$1" etc. num valor (nome de pivô,
+    // mensagem de erro) entram literais em vez de virarem padrão do replace.
+    const value = String(params[key]);
+    return result.replace(pattern, () => value);
   }, text);
 }
 
@@ -149,6 +152,10 @@ async function initI18n() {
   await setLanguage(savedLang || browserLang || DEFAULT_LANG);
 
   document.querySelectorAll("[data-lang]").forEach((btn) => {
+    // Marca como ligado: o setupUIEventListeners (ui.js) pula o botão e o
+    // idioma não é mais trocado duas vezes por clique.
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = "1";
     btn.addEventListener("click", () => {
       const lang = btn.getAttribute("data-lang");
       setLanguage(lang);

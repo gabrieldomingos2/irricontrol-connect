@@ -87,7 +87,8 @@ function bindRepeaterListItemSelection(item, getMarker) {
 }
 
 function handleGlobalKeys(event) {
-  if (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA") return;
+  const tag = event.target?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target?.isContentEditable) return;
 
   if (event.key.toLowerCase() === "r" && !event.ctrlKey && !event.altKey && !event.metaKey) {
     event.preventDefault();

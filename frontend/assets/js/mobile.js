@@ -271,6 +271,9 @@
 
       toolsToggle.addEventListener("touchend", function (ev) {
         handledByTouch = true;
+        // O preventDefault costuma impedir o click fantasma; se ele não vier,
+        // a flag não pode ficar presa e engolir o próximo clique de verdade.
+        setTimeout(function () { handledByTouch = false; }, 700);
         ev.preventDefault();
         toggleToolsAndEditing();
       }, { passive: false });
