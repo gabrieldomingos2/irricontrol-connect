@@ -52,7 +52,7 @@ ALLOWED_CTYPES: set[str] = {
     "application/xml",
     "text/xml",
 }
-DEBUG: bool = bool(getattr(settings, "DEBUG", False))
+DEBUG: bool = settings.DEBUG
 
 
 # ---------------------------------------------------------------------------

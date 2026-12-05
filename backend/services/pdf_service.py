@@ -91,7 +91,7 @@ class PDFReportGenerator:
         self.pdf.set_auto_page_break(auto=True, margin=15)
         self.pdf.alias_nb_pages()
 
-        fonts_dir = getattr(settings, "FONTS_DIR", None)
+        fonts_dir = settings.FONTS_DIR
         fonts_path = Path(str(fonts_dir)) if fonts_dir else Path(__file__).resolve().parent / "fonts"
 
         try:

@@ -21,13 +21,13 @@ logger = logging.getLogger("irricontrol")
 # ----------------- Helpers de HTTP (timeouts/limites/HTTP2) -----------------
 
 def _timeout() -> httpx.Timeout:
-    return httpx.Timeout(getattr(settings, "HTTP_TIMEOUT", 30))
+    return httpx.Timeout(settings.HTTP_TIMEOUT)
 
 
 def _limits() -> httpx.Limits:
     return httpx.Limits(
-        max_connections=int(getattr(settings, "HTTP_MAX_CONNECTIONS", 100)),
-        max_keepalive_connections=int(getattr(settings, "HTTP_MAX_KEEPALIVE", 20)),
+        max_connections=settings.HTTP_MAX_CONNECTIONS,
+        max_keepalive_connections=settings.HTTP_MAX_KEEPALIVE,
     )
 
 
@@ -35,7 +35,7 @@ async def get_http_client() -> httpx.AsyncClient:
     """
     AsyncClient com HTTP/2 opcional (fallback para HTTP/1.1 se 'h2' não estiver instalado).
     """
-    want_h2 = bool(getattr(settings, "HTTP_HTTP2", True))
+    want_h2 = settings.HTTP_HTTP2
     kwargs: Dict[str, Any] = {"timeout": _timeout(), "limits": _limits()}
 
     if want_h2:

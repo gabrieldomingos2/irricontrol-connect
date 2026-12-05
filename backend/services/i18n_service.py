@@ -264,10 +264,10 @@ class TranslationService:
 _locales_root = Path(__file__).resolve().parent.parent / "locales"
 
 # Allow override via settings (optional).
-_locales_dir = Path(getattr(settings, "LOCALES_DIR", _locales_root))
+_locales_dir = Path(settings.LOCALES_DIR or _locales_root)
 
 i18n_service = TranslationService(
     locales_dir=_locales_dir,
-    default_lang=getattr(settings, "DEFAULT_LANG", "pt-br"),
+    default_lang=settings.DEFAULT_LANG,
     fallback_to_en=True,
 )

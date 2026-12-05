@@ -188,6 +188,23 @@ class AppSettings(BaseSettings):
     # Teto da simulação CloudRF somando as tentativas (s).
     CLOUDRF_TOTAL_TIMEOUT: float = 150.0
     LOG_LEVEL: str = "INFO"
+    HTTP_MAX_CONNECTIONS: int = 100
+    HTTP_MAX_KEEPALIVE: int = 20
+    HTTP_HTTP2: bool = True
+
+    # --- Campos que antes eram lidos com getattr(settings, ..., padrão) sem
+    # estar declarados: o .env/Render os ignorava em silêncio (extra="ignore").
+    # Mesmos padrões de antes.
+    DEBUG: bool = False  # detalhes do erro nas respostas 500 — nunca em produção
+    DEFAULT_LANG: str = "pt-br"
+    LOCALES_DIR: Optional[str] = None
+    FONTS_DIR: Optional[str] = None
+    LOG_TO_FILE: bool = True
+    LOG_FILE: str = "logs/irricontrol_app.log"
+    LOG_DIR: str = ""
+    LOG_MAX_BYTES: int = 10 * 1024 * 1024
+    LOG_BACKUP_COUNT: int = 5
+    LOG_CAPTURE_THIRD_PARTY: bool = True
 
     # --- Mapbox (3D line-of-sight view) ---
     # Served to the frontend only after login via GET /simulation/mapbox_token

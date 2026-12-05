@@ -74,7 +74,7 @@ async def export_pdf_report_endpoint(
     - The file is named with a translated prefix + timestamp.
     - The temporary PDF is scheduled for removal after sending.
     """
-    DEBUG = bool(getattr(settings, "DEBUG", False))
+    DEBUG = settings.DEBUG
 
     try:
         logger.info(
@@ -153,7 +153,7 @@ async def export_bundle_endpoint(
     Generates the PDF report and the KMZ study for a job and returns both
     packed together in a single .zip file.
     """
-    DEBUG = bool(getattr(settings, "DEBUG", False))
+    DEBUG = settings.DEBUG
 
     try:
         job_id = ensure_valid_job_id(payload.job_id)

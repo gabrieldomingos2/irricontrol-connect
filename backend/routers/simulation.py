@@ -20,7 +20,7 @@ from backend.routers.validators import ensure_valid_job_id
 logger = logging.getLogger("irricontrol")
 router = APIRouter(prefix="/simulation", tags=["Simulation & Analysis"])
 
-DEBUG = bool(getattr(settings, "DEBUG", False))
+DEBUG = settings.DEBUG
 
 
 # ---------------------------------------------------------------------------
@@ -156,7 +156,7 @@ def _build_served_url(job_id: str, filename: str) -> str:
     """Builds the public image URL. In dev mode, returns a relative path."""
     backend_url = ""
     if settings.IS_PRODUCTION:
-        if getattr(settings, "BACKEND_PUBLIC_URL", None):
+        if settings.BACKEND_PUBLIC_URL:
             backend_url = str(settings.BACKEND_PUBLIC_URL).rstrip("/")
     path_part = f"/{settings.STATIC_DIR_NAME}/{settings.IMAGENS_DIR_NAME}/{job_id}/{filename}"
     return f"{backend_url}{path_part}"
