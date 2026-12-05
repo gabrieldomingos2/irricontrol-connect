@@ -66,7 +66,45 @@ async function startAppIfReady({ requireToken }) {
 
 document.addEventListener("DOMContentLoaded", () => startAppIfReady({ requireToken: true }));
 
-window.addEventListener("auth:login", () => startAppIfReady({ requireToken: false }));
+window.addEventListener("auth:login", async () => {
+  await startAppIfReady({ requireToken: false });
+  await reconcileStudyAfterLogin();
+});
+
+// --- Estudo x usuário ---------------------------------------------------
+// Antes, "Sair" deixava o estudo inteiro no mapa e quem entrasse em seguida
+// (outro usuário no mesmo navegador) continuava no job do anterior.
+// - Sair (explícito): o estudo é descartado na hora; o próximo login abre um job novo.
+// - Sessão expirada: o estudo fica, mas só é mantido se entrar o MESMO usuário.
+let studyOwnerSub = null;
+let needsFreshStudy = false;
+
+window.addEventListener("auth:logout", (event) => {
+  if (!appInitPromise) return; // app ainda não montado: nada a limpar
+  const { explicit, sub } = event.detail || {};
+  studyOwnerSub = sub ?? studyOwnerSub;
+  if (explicit) {
+    needsFreshStudy = true;
+    // Sem token: limpa só o lado do navegador (o job novo vem no próximo login).
+    handleResetClick(false, { forUpload: true }).catch((err) => console.error("Falha ao limpar o estudo no logout:", err));
+  }
+});
+
+async function reconcileStudyAfterLogin() {
+  if (!appInitPromise) return;
+  try {
+    await appInitPromise;
+  } catch {
+    return;
+  }
+  const sub = window.Auth?.getSubject?.() ?? null;
+  const otherUser = studyOwnerSub !== null && sub !== studyOwnerSub;
+  if (needsFreshStudy || otherUser) {
+    needsFreshStudy = false;
+    await handleResetClick(false); // reset completo + job novo vazio
+  }
+  studyOwnerSub = sub;
+}
 
 // O app só pode ser montado UMA vez. Sem essa trava, quem dava F5 (já logado)
 // e depois saía/entrava de novo rodava o initApp pela 2ª vez: o mapa era

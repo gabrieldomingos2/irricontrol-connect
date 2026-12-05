@@ -53,11 +53,15 @@
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
   }
 
-  function logout(errorOrMessage = {}) {
+  // explicit: o usuário clicou em "Sair" (o estudo é descartado). Sessão
+  // expirada/401 não é explícita: o estudo fica e só volta para o MESMO usuário.
+  function logout(errorOrMessage = {}, { explicit = false } = {}) {
     const message = typeof errorOrMessage == "string" ? errorOrMessage : errorOrMessage && errorOrMessage.message;
+    const sub = getSubject();
     clearSessionExpiryTimer();
     clearToken();
     showLogin();
+    window.dispatchEvent(new CustomEvent("auth:logout", { detail: { explicit, sub } }));
     if (message) {
       showError(message);
       typeof window.mostrarMensagem == "function" && window.mostrarMensagem(message, "erro");
@@ -97,18 +101,28 @@
     sessionExpiryTimer && (clearTimeout(sessionExpiryTimer), sessionExpiryTimer = null);
   }
 
-  function decodeJwtExpiry(token) {
+  function decodeJwtPayload(token) {
     if (!token) return null;
     const parts = token.split(".");
     if (parts.length < 2) return null;
     try {
       const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
       const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
-      const json = atob(padded);
-      const payload = JSON.parse(json);
-      if (typeof payload.exp == "number") return payload.exp * 1000;
-    } catch {}
-    return null;
+      return JSON.parse(atob(padded));
+    } catch {
+      return null;
+    }
+  }
+
+  function decodeJwtExpiry(token) {
+    const payload = decodeJwtPayload(token);
+    return payload && typeof payload.exp == "number" ? payload.exp * 1000 : null;
+  }
+
+  // Usuário dono do token atual (claim "sub" do JWT).
+  function getSubject() {
+    const payload = decodeJwtPayload(getToken());
+    return payload && payload.sub != null ? String(payload.sub) : null;
   }
 
   function scheduleSessionExpiry(token) {
@@ -418,7 +432,7 @@
     setupLoginForm();
     setupParticles();
     loadLoginVersion();
-    logoutBtn?.addEventListener("click", () => logout());
+    logoutBtn?.addEventListener("click", () => logout({}, { explicit: true }));
 
     const existingToken = getToken();
     existingToken && scheduleSessionExpiry(existingToken) ? hideLogin() : showLogin();
@@ -429,6 +443,7 @@
     hideLogin,
     getToken,
     setToken,
+    getSubject,
     logout
   };
 
