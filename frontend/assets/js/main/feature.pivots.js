@@ -232,7 +232,7 @@ async function handleIrripumpDrawClick(event) {
     }, 2500);
   } catch (err) {
     console.error("Falha ao criar o Irripump:", err);
-    mostrarMensagem(t("messages.errors.generic_error", { error: err.message }), "erro");
+    mostrarErroSeNaoAvisado(err, t("messages.errors.generic_error", { error: err.message }));
   } finally {
     mostrarLoader(false);
   }
@@ -329,7 +329,7 @@ async function finalizeCircularPivot(center, edge) {
     return newPivot;
   } catch (err) {
     console.error("Falha ao criar o pivô:", err);
-    mostrarMensagem(t("messages.errors.generic_error", { error: err.message }), "erro");
+    mostrarErroSeNaoAvisado(err, t("messages.errors.generic_error", { error: err.message }));
     typeof removeTempCircle == "function" && removeTempCircle();
     return null;
   } finally {
@@ -498,7 +498,7 @@ async function reavaliarPivosViaAPI() {
   } catch (err) {
     if (isStale()) return;
     console.error("Erro ao reavaliar cobertura via API:", err);
-    mostrarMensagem(t("messages.errors.reevaluate_fail", { error: err.message }), "erro");
+    mostrarErroSeNaoAvisado(err, t("messages.errors.reevaluate_fail", { error: err.message }));
   }
 }
 
@@ -645,7 +645,7 @@ async function deleteLastDrawnPivot() {
     await reavaliarPivosViaAPI();
   } catch (err) {
     console.error("Falha ao excluir o último pivô:", err);
-    mostrarMensagem(t("messages.errors.generic_error", { error: err.message }), "erro");
+    mostrarErroSeNaoAvisado(err, t("messages.errors.generic_error", { error: err.message }));
   }
 }
 window.deleteLastDrawnPivot = deleteLastDrawnPivot;
@@ -1222,7 +1222,7 @@ async function finalizeSectorPivot(center, edge) {
     return pivot;
   } catch (err) {
     console.error("Erro ao criar pivô setorial:", err);
-    mostrarMensagem(t("messages.errors.generic_error", { error: err.message }), "erro");
+    mostrarErroSeNaoAvisado(err, t("messages.errors.generic_error", { error: err.message }));
     return null;
   } finally {
     removeDrawingTooltip(map);
@@ -1363,7 +1363,7 @@ async function finalizePacmanPivot(center, radiusPoint, endPoint) {
     return pivot;
   } catch (err) {
     console.error("Erro ao criar pivô Pac-Man:", err);
-    mostrarMensagem(t("messages.errors.generic_error", { error: err.message }), "erro");
+    mostrarErroSeNaoAvisado(err, t("messages.errors.generic_error", { error: err.message }));
     return null;
   } finally {
     typeof removeTempPacman == "function" && removeTempPacman();

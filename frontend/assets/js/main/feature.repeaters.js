@@ -186,7 +186,7 @@ async function startMainSimulation(candidate) {
     fitMapToAllElements();
   } catch (err) {
     console.error("Erro ao simular sinal:", err);
-    mostrarMensagem(t("messages.errors.simulation_fail", { error: err.message }), "erro");
+    mostrarErroSeNaoAvisado(err, t("messages.errors.simulation_fail", { error: err.message }));
     // Falhou antes de trocar: o estudo anterior (se havia) continua valendo.
     previousStudyReplaced && (AppState.antenaGlobal = null);
   } finally {
@@ -478,7 +478,7 @@ async function handleConfirmRepetidoraClick() {
     updateKmzButtonState(hasActiveCoverageOverlays());
     fitMapToAllElements();
   } catch (err) {
-    mostrarMensagem(t("messages.errors.simulation_fail", { error: err.message }), "erro");
+    mostrarErroSeNaoAvisado(err, t("messages.errors.simulation_fail", { error: err.message }));
     const failedRepeater = AppState.repetidoras.pop();
     if (failedRepeater) {
       failedRepeater.marker && map.removeLayer(failedRepeater.marker);
@@ -609,7 +609,7 @@ async function handlePivotSelectionForRepeaterSite(pivotData, marker) {
     }
   } catch (err) {
     console.error("Erro ao buscar locais para repetidora:", err);
-    mostrarMensagem(t("messages.errors.find_repeater_fail", { error: err.message || t("messages.errors.unknown_error") }), "erro");
+    mostrarErroSeNaoAvisado(err, t("messages.errors.find_repeater_fail", { error: err.message || t("messages.errors.unknown_error") }));
   } finally {
     mostrarLoader(false);
     map && (map.getContainer().style.cursor = AppState.modoBuscaLocalRepetidora ? "crosshair" : "");
@@ -680,7 +680,7 @@ async function handleDownloadActivePngsClick() {
     };
     await exportKmz(payload);
   } catch (err) {
-    mostrarMensagem(t("messages.errors.generic_error", { error: err.message }), "erro");
+    mostrarErroSeNaoAvisado(err, t("messages.errors.generic_error", { error: err.message }));
   } finally {
     mostrarLoader(false);
   }

@@ -122,6 +122,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Sem isso o navegador esconde o header e o nome do arquivo baixado cai sempre no padrão.
+    expose_headers=["Content-Disposition"],
 )
 
 app.add_middleware(RequestContextMiddleware)

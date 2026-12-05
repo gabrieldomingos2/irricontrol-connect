@@ -132,6 +132,13 @@ function mostrarMensagem(message, type = "sucesso") {
   }, 4000);
 }
 
+// Erro de API já vem avisado pelo api.js (mensagem mais específica);
+// sem isso a mensagem genérica de quem chamou sobrescrevia a específica.
+function mostrarErroSeNaoAvisado(err, message) {
+  if (err && err.notified) return;
+  mostrarMensagem(message, "erro");
+}
+
 function mostrarLoader(show, hint = "") {
   if (!loaderDiv) return;
 

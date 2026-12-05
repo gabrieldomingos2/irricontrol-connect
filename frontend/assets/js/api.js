@@ -125,6 +125,7 @@ async function startEmptyJob() {
     method: "POST"
   }).catch((err) => {
     notify(tOr("messages.errors.start_session_fail", "Não foi possível iniciar uma nova sessão: {error}").replace("{error}", err.message), "erro");
+    err.notified = true; // quem chamou não precisa avisar de novo
     throw err;
   });
 }
@@ -135,6 +136,7 @@ async function processKmz(formData) {
     body: formData
   }).catch((err) => {
     notify(tOr("messages.errors.kmz_load_fail", "Falha ao carregar KMZ: {error}").replace("{error}", err.message), "erro");
+    err.notified = true; // quem chamou não precisa avisar de novo
     throw err;
   });
 }
@@ -151,6 +153,7 @@ async function simulateSignal(payload) {
     body: JSON.stringify(payload)
   }).catch((err) => {
     notify(friendlyCloudRFError(err.message), "erro");
+    err.notified = true; // quem chamou não precisa avisar de novo
     throw err;
   });
 }
@@ -161,6 +164,7 @@ async function simulateManual(payload) {
     body: JSON.stringify(payload)
   }).catch((err) => {
     notify(friendlyCloudRFError(err.message), "erro");
+    err.notified = true; // quem chamou não precisa avisar de novo
     throw err;
   });
 }
@@ -171,6 +175,7 @@ async function reevaluatePivots(payload) {
     body: JSON.stringify(payload)
   }).catch((err) => {
     notify(tOr("messages.errors.reevaluate_fail", "Falha ao reavaliar cobertura: {error}").replace("{error}", err.message), "erro");
+    err.notified = true; // quem chamou não precisa avisar de novo
     throw err;
   });
 }
@@ -188,6 +193,7 @@ async function getTemplates() {
     throw new Error(tOr("messages.errors.unexpected_template_format", "Formato inesperado ao carregar templates"));
   } catch (err) {
     notify(tOr("messages.errors.template_fetch_fail", "Falha ao buscar templates: {error}").replace("{error}", err.message), "erro");
+    err.notified = true; // quem chamou não precisa avisar de novo
     throw err;
   }
 }
@@ -205,6 +211,7 @@ async function getElevationProfile(payload) {
     body: JSON.stringify(payload)
   }).catch((err) => {
     notify(tOr("messages.errors.elevation_profile_fail", "Falha no diagnóstico de visada: {error}").replace("{error}", err.message), "erro");
+    err.notified = true; // quem chamou não precisa avisar de novo
     throw err;
   });
 }
@@ -251,6 +258,7 @@ async function exportKmz(payload, fileHandle) {
     await saveBlobToTarget(fileHandle, blob, filename);
   } catch (err) {
     notify(tOr("messages.errors.kmz_export_fail", "Falha ao exportar KMZ: {error}").replace("{error}", err.message), "erro");
+    err.notified = true; // quem chamou não precisa avisar de novo
     throw err;
   }
 }
@@ -261,6 +269,7 @@ async function findHighPointsForRepeater(payload) {
     body: JSON.stringify(payload)
   }).catch((err) => {
     notify(tOr("messages.errors.find_repeater_fail", "Falha ao buscar locais para repetidora: {error}").replace("{error}", err.message), "erro");
+    err.notified = true; // quem chamou não precisa avisar de novo
     throw err;
   });
 }
@@ -277,6 +286,7 @@ async function exportPdfReport(payload, fileHandle) {
     await saveBlobToTarget(fileHandle, blob, filename);
   } catch (err) {
     notify(safeT("messages.errors.pdf_export_fail", { error: err.message }), "erro");
+    err.notified = true; // quem chamou não precisa avisar de novo
     throw err;
   }
 }
@@ -293,6 +303,7 @@ async function exportBundle(payload, fileHandle) {
     await saveBlobToTarget(fileHandle, blob, filename);
   } catch (err) {
     notify(safeT("messages.errors.bundle_export_fail", { error: err.message }), "erro");
+    err.notified = true; // quem chamou não precisa avisar de novo
     throw err;
   }
 }

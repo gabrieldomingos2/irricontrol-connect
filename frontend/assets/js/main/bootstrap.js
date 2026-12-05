@@ -304,7 +304,7 @@ async function handleKmzFileSelect(event) {
     expandAllPanels();
   } catch (err) {
     console.error("Erro no upload do KMZ:", err);
-    mostrarMensagem(t("messages.errors.kmz_load_fail", { error: err.message }), "erro");
+    mostrarErroSeNaoAvisado(err, t("messages.errors.kmz_load_fail", { error: err.message }));
     updatePdfButtonState(false);
     updateKmzButtonState(false);
     await startNewSession();
@@ -418,7 +418,7 @@ async function handleExportPdfReportClick() {
     mostrarMensagem(t("messages.success.pdf_export_complete"), "sucesso");
   } catch (err) {
     console.error("Erro no processo de exportação do relatório:", err);
-    mostrarMensagem(t("messages.errors.pdf_export_fail", { error: err.message }), "erro");
+    mostrarErroSeNaoAvisado(err, t("messages.errors.pdf_export_fail", { error: err.message }));
   } finally {
     mostrarLoader(false);
   }
@@ -580,7 +580,7 @@ async function handleExportClick() {
     mostrarMensagem(t("messages.success.kmz_export_complete"), "sucesso");
   } catch (err) {
     console.error("Erro no processo de exportação KMZ:", err);
-    mostrarMensagem(t("messages.errors.generic_error", { error: err.message }), "erro");
+    mostrarErroSeNaoAvisado(err, t("messages.errors.generic_error", { error: err.message }));
   } finally {
     mostrarLoader(false);
   }
