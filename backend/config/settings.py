@@ -31,6 +31,9 @@ class AppSettings(BaseSettings):
         env_file=str(_PROJECT_ROOT / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
+        # Erro de validação não pode imprimir os valores (senhas, chaves de
+        # API) no log do servidor: só o nome do campo e a mensagem.
+        hide_input_in_errors=True,
     )
 
     # --- Configurações Gerais ---
@@ -48,6 +51,11 @@ class AppSettings(BaseSettings):
     # which refuses to boot in production if any of them is left unchanged.
     AUTH_ADMIN_USER: str = "admin"
     AUTH_ADMIN_PASSWORD: str = "123"
+
+    # Liberação EXPLÍCITA para usar uma senha fraca do admin (ex.: "123") fora
+    # de desenvolvimento. O segredo JWT continua obrigatório e forte: é ele que
+    # impede forjar tokens; a senha fraca é uma escolha consciente do dono.
+    AUTH_ALLOW_WEAK_ADMIN_PASSWORD: bool = False
 
     # JWT secret — override in production via .env.
     AUTH_JWT_SECRET: str = "dev-secret-change-me"
@@ -292,7 +300,9 @@ class AppSettings(BaseSettings):
             return self
 
         weak: list[str] = []
-        if self.AUTH_ADMIN_PASSWORD.strip() in _DEV_ONLY_PASSWORDS:
+        if self.AUTH_ADMIN_PASSWORD.strip() == "":
+            weak.append("AUTH_ADMIN_PASSWORD (vazia)")
+        elif self.AUTH_ADMIN_PASSWORD.strip() in _DEV_ONLY_PASSWORDS and not self.AUTH_ALLOW_WEAK_ADMIN_PASSWORD:
             weak.append("AUTH_ADMIN_PASSWORD (valor padrão de desenvolvimento)")
         secret = self.AUTH_JWT_SECRET.strip()
         if secret in _DEV_ONLY_JWT_SECRETS:
@@ -305,7 +315,9 @@ class AppSettings(BaseSettings):
                 "CONFIGURAÇÃO DE SEGURANÇA CRÍTICA AUSENTE: "
                 f"com ENVIRONMENT={self.ENVIRONMENT!r}, {'; '.join(weak)}. "
                 "Defina valores fortes nas variáveis de ambiente antes de subir "
-                "(ou use ENVIRONMENT=development só na máquina local)."
+                "(ou use ENVIRONMENT=development só na máquina local). Para manter "
+                "de propósito uma senha simples do admin, defina "
+                "AUTH_ALLOW_WEAK_ADMIN_PASSWORD=true."
             )
         return self
 
