@@ -59,7 +59,7 @@ async function initAppOnce() {
   setupUIEventListeners();
   setupMainActionListeners();
   await loadAndPopulateTemplates();
-  lucide?.createIcons?.();
+  window.lucide?.createIcons?.();
   await handleResetClick(false);
   updateActionButtonsI18n();
   document.addEventListener("i18n:applied", () => {
@@ -476,7 +476,7 @@ async function handleResetClick(notify = true, { forUpload = false } = {}) {
   reposicionarPaineisLaterais();
   updateLegendsVisibility();
   notify && mostrarMensagem(t("messages.success.app_reset"), "sucesso");
-  lucide?.createIcons?.();
+  window.lucide?.createIcons?.();
 }
 
 async function handleExportClick() {

@@ -1004,7 +1004,7 @@ function disablePivoEditingMode() {
   if (editBtn) {
     editBtn.classList.remove("glass-button-active");
     editBtn.innerHTML = '<i data-lucide="pencil" class="w-5 h-5"></i>';
-    lucide?.createIcons?.();
+    window.lucide?.createIcons?.();
   }
 }
 

@@ -462,7 +462,7 @@ function setCoverageVisibility(entity, visible, { reevaluate = true } = {}) {
   btn.innerHTML = visible
     ? '<i data-lucide="eye" class="w-4 h-4 text-green-500"></i>'
     : '<i data-lucide="eye-off" class="w-4 h-4 text-gray-500"></i>';
-  lucide?.createIcons?.();
+  window.lucide?.createIcons?.();
   reevaluate && scheduleCoverageReevaluation();
   return true;
 }
@@ -477,7 +477,7 @@ function addRepetidoraNoPainel(repeater) {
   item.innerHTML = buildRepeaterItemHtml(repeater, `data-id="${repeater.id}"`);
 
   list.appendChild(item);
-  lucide?.createIcons?.();
+  window.lucide?.createIcons?.();
   typeof bindRepeaterListItemSelection == "function" && bindRepeaterListItemSelection(item, () => repeater.marker);
   typeof syncRepeaterListSelection == "function" && syncRepeaterListSelection();
 
@@ -528,7 +528,7 @@ function addAntenaAoPainel(antenna) {
   item.innerHTML = buildRepeaterItemHtml(antenna, "");
 
   list.firstChild ? list.insertBefore(item, list.firstChild) : list.appendChild(item);
-  lucide?.createIcons?.();
+  window.lucide?.createIcons?.();
   typeof bindRepeaterListItemSelection == "function" && bindRepeaterListItemSelection(item, () => AppState.marcadorAntena);
   typeof syncRepeaterListSelection == "function" && syncRepeaterListSelection();
 

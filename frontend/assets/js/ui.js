@@ -59,7 +59,7 @@ function showCustomConfirm(message, title = t("ui.titles.confirm_needed")) {
   if (!customConfirmOverlay) return Promise.resolve(false);
 
   customConfirmTitle.innerHTML = `<i data-lucide="shield-question" class="w-6 h-6"></i> ${title}`;
-  lucide?.createIcons?.();
+  window.lucide?.createIcons?.();
   customConfirmMessage.textContent = message;
   showOverlay(customConfirmOverlay);
 
@@ -125,7 +125,7 @@ function mostrarMensagem(message, type = "sucesso") {
 
   mensagemDiv.classList.add(borderClass);
   mensagemDiv.innerHTML = `${icon}<span>${escapeHtml(message)}</span>`;
-  lucide?.createIcons?.();
+  window.lucide?.createIcons?.();
 
   _hideMsgTimer = setTimeout(() => {
     mensagemDiv.classList.add("hidden");
@@ -242,7 +242,7 @@ function toggleScreenshotMode() {
     }
   }
 
-  lucide?.createIcons?.();
+  window.lucide?.createIcons?.();
 }
 
 // Se o usuário sair da tela cheia por fora do botão (ESC, gesto de
@@ -404,7 +404,7 @@ function togglePivoEditing() {
     typeof disablePivoEditingMode == "function" && disablePivoEditingMode();
   }
 
-  lucide?.createIcons?.();
+  window.lucide?.createIcons?.();
 }
 
 // Deixa um painel arrastável pela sua barra de título, tipo o balão de
@@ -514,7 +514,7 @@ function setupUIEventListeners() {
       panel.classList.toggle("minimized");
       const icon = btn.querySelector("i");
       icon && icon.setAttribute("data-lucide", panel.classList.contains("minimized") ? "chevron-down" : "chevron-up");
-      lucide?.createIcons?.();
+      window.lucide?.createIcons?.();
       setTimeout(reposicionarPaineisLaterais, 500);
     });
   });
@@ -600,7 +600,7 @@ function setupUIEventListeners() {
     nameEl.scrollWidth > nameEl.clientWidth ? nameEl.setAttribute("title", nameEl.textContent.trim()) : nameEl.removeAttribute("title");
   }));
 
-  lucide?.createIcons?.();
+  window.lucide?.createIcons?.();
 }
 
 // Dropdown de idioma da topbar (#topbar-group-lang): abre/fecha o menu
@@ -649,7 +649,7 @@ function expandAllPanels() {
     const icon = panel.querySelector(".panel-toggle-btn")?.querySelector("i");
     icon && icon.setAttribute("data-lucide", "chevron-up");
   });
-  lucide?.createIcons?.();
+  window.lucide?.createIcons?.();
   setTimeout(reposicionarPaineisLaterais, 500);
 }
 
