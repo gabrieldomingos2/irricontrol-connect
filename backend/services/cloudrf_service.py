@@ -147,6 +147,16 @@ def _num(value: float) -> float | int:
 _sim_locks: Dict[str, list] = {}
 
 
+def _touch_cache_entry(cache_file_path: Path, cached: dict) -> None:
+    """Renova a data da entrada usada: a limpeza apaga só o que está sem uso."""
+    try:
+        imgp = Path(cached["imagem_local_path"])
+        for p in (cache_file_path, imgp, imgp.with_suffix(".json")):
+            os.utime(p)
+    except (OSError, KeyError, TypeError):
+        pass
+
+
 def _read_cache_entry(cache_file_path: Path) -> Optional[dict]:
     """Lê uma entrada do cache; None se não existe, está corrompida ou perdeu os arquivos."""
     if not cache_file_path.exists():
@@ -314,6 +324,7 @@ async def run_cloudrf_simulation(
             cached = _read_cache_entry(cache_file_path)
             if cached is not None:
                 logger.info("CACHE HIT: %s", cache_hash[:12])
+                _touch_cache_entry(cache_file_path, cached)
                 return cached
             return await _perform_simulation_and_save_to_cache(
                 lat, lon, altura, rx_alt, template_id, is_repeater, tpl, cache_file_path, tpl_fingerprint

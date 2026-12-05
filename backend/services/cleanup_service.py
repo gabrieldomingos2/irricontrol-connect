@@ -79,11 +79,44 @@ async def trim_tile_cache() -> None:
         logger.info("Tile cache cleanup: removed %d tile(s).", removed)
 
 
+def _remove_old_files_sync(base_dir: Path, max_age_seconds: float) -> int:
+    """Apaga arquivos (recursivo) mais antigos que max_age_seconds; mantém as pastas."""
+    if not base_dir.is_dir():
+        return 0
+    now = time.time()
+    removed = 0
+    for path in base_dir.rglob("*"):
+        try:
+            if path.is_file() and now - path.stat().st_mtime > max_age_seconds:
+                path.unlink(missing_ok=True)
+                removed += 1
+        except OSError as e:
+            logger.warning("  -> Failed to remove %s: %s", path, e)
+    return removed
+
+
+async def trim_caches() -> None:
+    """
+    Caches de simulação e elevação (entradas sem uso) e sobras de relatórios.
+    Antes só as pastas de job e os tiles tinham limpeza: o resto crescia
+    para sempre no disco do servidor.
+    """
+    sim_age = settings.SIM_CACHE_MAX_AGE_DAYS * 24 * 3600
+    reports_age = settings.REPORTS_MAX_AGE_HOURS * 3600
+    removed = await run_in_threadpool(
+        lambda: _remove_old_files_sync(settings.SIMULATIONS_CACHE_PATH, sim_age)
+        + _remove_old_files_sync(settings.ELEVATION_CACHE_PATH, sim_age)
+        + _remove_old_files_sync(settings.ARQUIVOS_DIR_PATH / "reports", reports_age)
+    )
+    if removed:
+        logger.info("Cache cleanup: removed %d old file(s).", removed)
+
+
 async def run_periodic_cleanup() -> None:
     """Background loop: cleans up on startup, then on a fixed interval."""
     interval_seconds = settings.JOB_CLEANUP_INTERVAL_HOURS * 3600
     while True:
-        for task in (cleanup_old_jobs, trim_tile_cache):
+        for task in (cleanup_old_jobs, trim_tile_cache, trim_caches):
             try:
                 await task()
             except Exception as e:

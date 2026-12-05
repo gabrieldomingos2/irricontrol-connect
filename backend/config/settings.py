@@ -134,6 +134,12 @@ class AppSettings(BaseSettings):
     TILE_CACHE_MAX_MB: int = 512
     TILE_CACHE_MAX_AGE_DAYS: int = 30
 
+    # Caches de simulação (CloudRF, pago) e de elevação: entradas sem uso há
+    # mais que isso são apagadas. Cada acerto de cache renova a data.
+    SIM_CACHE_MAX_AGE_DAYS: int = 180
+    # Sobras de relatórios (PDF/imagens temporárias de execuções que falharam).
+    REPORTS_MAX_AGE_HOURS: int = 24
+
     @property
     def STATIC_DIR_PATH(self) -> Path:
         return self.BACKEND_DIR / self.STATIC_DIR_NAME
