@@ -117,8 +117,8 @@ function generateCircleCoords(center, radiusMeters, steps = 128) {
 
   for (let i = 0; i < steps; i++) {
     const bearingRad = i / steps * 360 * (Math.PI / 180);
-    const destLatRad = Math.asin(Math.sin(latRad) * Math.cos(radiusMeters / 6378137) + Math.cos(latRad) * Math.sin(radiusMeters / 6378137) * Math.cos(bearingRad));
-    const destLonRad = lonRad + Math.atan2(Math.sin(bearingRad) * Math.sin(radiusMeters / 6378137) * Math.cos(latRad), Math.cos(radiusMeters / 6378137) - Math.sin(latRad) * Math.sin(destLatRad));
+    const destLatRad = Math.asin(Math.sin(latRad) * Math.cos(radiusMeters / L.CRS.Earth.R) + Math.cos(latRad) * Math.sin(radiusMeters / L.CRS.Earth.R) * Math.cos(bearingRad));
+    const destLonRad = lonRad + Math.atan2(Math.sin(bearingRad) * Math.sin(radiusMeters / L.CRS.Earth.R) * Math.cos(latRad), Math.cos(radiusMeters / L.CRS.Earth.R) - Math.sin(latRad) * Math.sin(destLatRad));
     coords.push([destLatRad * (180 / Math.PI), destLonRad * (180 / Math.PI)]);
   }
 

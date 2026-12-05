@@ -60,8 +60,8 @@ L.LatLng.prototype.destination || (L.LatLng.prototype.destination = function(dis
   const latRad = toRad(this.lat);
   const lonRad = toRad(this.lng);
 
-  const destLatRad = Math.asin(Math.sin(latRad) * Math.cos(distanceMeters / 6378137) + Math.cos(latRad) * Math.sin(distanceMeters / 6378137) * Math.cos(bearingRad));
-  const destLonRad = lonRad + Math.atan2(Math.sin(bearingRad) * Math.sin(distanceMeters / 6378137) * Math.cos(latRad), Math.cos(distanceMeters / 6378137) - Math.sin(latRad) * Math.sin(destLatRad));
+  const destLatRad = Math.asin(Math.sin(latRad) * Math.cos(distanceMeters / L.CRS.Earth.R) + Math.cos(latRad) * Math.sin(distanceMeters / L.CRS.Earth.R) * Math.cos(bearingRad));
+  const destLonRad = lonRad + Math.atan2(Math.sin(bearingRad) * Math.sin(distanceMeters / L.CRS.Earth.R) * Math.cos(latRad), Math.cos(distanceMeters / L.CRS.Earth.R) - Math.sin(latRad) * Math.sin(destLatRad));
 
   return L.latLng(toDeg(destLatRad), toDeg(destLonRad));
 });
