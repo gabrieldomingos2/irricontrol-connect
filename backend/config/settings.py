@@ -179,6 +179,8 @@ class AppSettings(BaseSettings):
     CLOUDRF_API_KEY: Optional[str] = None
     CLOUDRF_API_URL: HttpUrl = Field(default="https://api.cloudrf.com/area")
     HTTP_TIMEOUT: float = 60.0
+    # Teto da simulação CloudRF somando as tentativas (s).
+    CLOUDRF_TOTAL_TIMEOUT: float = 150.0
     LOG_LEVEL: str = "INFO"
 
     # --- Mapbox (3D line-of-sight view) ---

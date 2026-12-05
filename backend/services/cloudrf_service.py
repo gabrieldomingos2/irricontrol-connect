@@ -56,12 +56,32 @@ async def _request_with_retries(
     *,
     retries: int = 2,
     backoff: float = 0.6,
+    idempotent: Optional[bool] = None,
+    total_timeout: Optional[float] = None,
     **kwargs: Any,
 ) -> httpx.Response:
     """
     Faz request propagando TODOS os kwargs (headers/json/etc).
-    Retry para timeouts/erros de transporte/HTTP 5xx e 429 (rate limit).
+
+    - Idempotente (GET/HEAD por padrão): retry em timeout/erro de transporte,
+      HTTP 5xx e 429.
+    - Não idempotente (POST da simulação, que é PAGA): só repete quando o
+      pedido com certeza não chegou a ser processado, ou seja, falha de
+      conexão ou 429. Antes um ReadTimeout/5xx repetia o POST e a CloudRF
+      podia cobrar a mesma simulação 2-3 vezes.
+    - total_timeout limita a soma de todas as tentativas (cada uma já tem o
+      timeout do client; sem teto, 3 tentativas de 60 s seguravam o usuário
+      por mais de 3 minutos).
     """
+    if idempotent is None:
+        idempotent = method.upper() in ("GET", "HEAD")
+    loop = _retry_loop(client, method, url, retries, backoff, idempotent, kwargs)
+    if total_timeout:
+        return await asyncio.wait_for(loop, timeout=total_timeout)
+    return await loop
+
+
+async def _retry_loop(client, method, url, retries, backoff, idempotent, kwargs) -> httpx.Response:
     attempt = 0
     while True:
         try:
@@ -70,14 +90,22 @@ async def _request_with_retries(
             if resp.status_code == 429 or (500 <= resp.status_code < 600):
                 raise httpx.HTTPStatusError(str(resp.status_code), request=resp.request, response=resp)
             return resp
-        except (httpx.ReadTimeout, httpx.ConnectTimeout, httpx.RemoteProtocolError, httpx.TransportError):
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+            # Não chegou a conectar: seguro repetir mesmo um POST.
             if attempt >= retries:
+                raise
+            await asyncio.sleep(backoff * (attempt + 1))
+            attempt += 1
+        except (httpx.ReadTimeout, httpx.RemoteProtocolError, httpx.TransportError):
+            # O servidor pode ter recebido (e cobrado) o pedido.
+            if not idempotent or attempt >= retries:
                 raise
             await asyncio.sleep(backoff * (attempt + 1))
             attempt += 1
         except httpx.HTTPStatusError as e:
             status = e.response.status_code
-            if (status == 429 or 500 <= status < 600) and attempt < retries:
+            retryable = status == 429 or (idempotent and 500 <= status < 600)
+            if retryable and attempt < retries:
                 await asyncio.sleep(backoff * (attempt + 1))
                 attempt += 1
                 continue
@@ -320,13 +348,17 @@ async def _perform_simulation_and_save_to_cache(
         try:
             resp = await _request_with_retries(
                 client, "POST", str(settings.CLOUDRF_API_URL),
-                headers=headers, json=payload
+                headers=headers, json=payload,
+                total_timeout=float(settings.CLOUDRF_TOTAL_TIMEOUT),
             )
             resp.raise_for_status()
             data = resp.json()
         except httpx.HTTPStatusError as e:
             logger.error("  -> CloudRF HTTP error: %s - %s", e.response.status_code, e.response.text, exc_info=True)
             raise CloudRFAPIError(f"API respondeu com erro ({e.response.status_code}): {e.response.text}")
+        except (asyncio.TimeoutError, httpx.TimeoutException) as e:
+            logger.error("  -> CloudRF timeout: %r", e)
+            raise CloudRFAPIError("A CloudRF demorou demais para responder. Tente novamente em instantes.")
         except Exception as e:
             logger.error("  -> Error calling CloudRF: %s", e, exc_info=True)
             raise CloudRFAPIError(f"Erro de comunicação com a API CloudRF: {e}")
