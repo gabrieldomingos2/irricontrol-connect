@@ -142,6 +142,15 @@ function getSignalSourceName(closestSource) {
 function drawPivos(pivots, useEditedPositions = false) {
   if (!map || !Array.isArray(pivots)) return;
 
+  // Edição ligada: redesenha como editável. Antes desenhava o modo
+  // "plano" por cima e sobrescrevia o pivotsMap, deixando o pino
+  // vermelho de edição órfão no mapa (não saía nem ao salvar).
+  if (AppState.modoEdicaoPivos && typeof rebuildEditablePivotMarkers == "function") {
+    rebuildEditablePivotMarkers();
+    return;
+  }
+  typeof clearEditablePivotLayers == "function" && clearEditablePivotLayers();
+
   AppState.marcadoresPivos.forEach((marker) => map.removeLayer(marker));
   AppState.marcadoresPivos = [];
 

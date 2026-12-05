@@ -606,7 +606,7 @@ function createEditablePivotMarker(pivotData) {
   const name = pivotData.nome;
   const latLng = L.latLng(pivotData.lat, pivotData.lon);
   const undoBtn = document.getElementById("desfazer-edicao");
-  const marker = L.marker(latLng, { draggable: true, icon: getEditablePivotIcon() }).addTo(map);
+  const marker = L.marker(latLng, { draggable: true, icon: getEditablePivotIcon(), pivotEditLayer: true }).addTo(map);
   AppState.pivotsMap[name] = marker;
 
   // Modo excluir ativo: um toque/clique no pino já exclui (com
@@ -718,7 +718,8 @@ function createResizeHandle(pivotData) {
   const handle = L.marker(center.destination(radius, _getResizeHandleBearing(pivot)), {
     icon,
     draggable: true,
-    zIndexOffset: 1600
+    zIndexOffset: 1600,
+    pivotEditLayer: true
   }).addTo(map);
   const undoBtn = document.getElementById("desfazer-edicao");
 
@@ -801,6 +802,47 @@ function createResizeHandle(pivotData) {
   AppState.resizeHandlesMap[name] = handle;
 }
 
+// Remove do mapa TODOS os controles de edição de pivô (pino vermelho e
+// alça laranja), inclusive os "órfãos": marcadores que saíram do
+// AppState.pivotsMap/resizeHandlesMap mas continuaram no mapa. Isso
+// acontecia quando algo redesenhava os pivôs no modo "plano" com a
+// edição ligada (ex.: resposta atrasada da reavaliação depois de criar
+// um irripump) — o pivotsMap era sobrescrito e, ao salvar, o pino
+// vermelho ficava preso no mapa pra sempre.
+function clearEditablePivotLayers() {
+  Object.values(AppState.pivotsMap || {}).forEach((marker) => marker && map.hasLayer(marker) && map.removeLayer(marker));
+  AppState.pivotsMap = {};
+
+  Object.values(AppState.resizeHandlesMap || {}).forEach((handle) => handle && map.hasLayer(handle) && map.removeLayer(handle));
+  AppState.resizeHandlesMap = {};
+
+  const orphans = [];
+  map.eachLayer((layer) => layer?.options?.pivotEditLayer && orphans.push(layer));
+  orphans.forEach((layer) => map.removeLayer(layer));
+}
+
+// (Re)cria os pinos/alças editáveis a partir de lastPivosDataDrawn sem
+// mexer no histórico de desfazer nem mostrar mensagem. drawPivos()
+// delega pra cá quando a edição está ligada.
+function rebuildEditablePivotMarkers() {
+  AppState.marcadoresPivos.forEach((marker) => map.removeLayer(marker));
+  AppState.marcadoresPivos = [];
+
+  AppState.marcadoresLegenda.filter((m) => m.options.labelType === "pivot").forEach((m) => map.hasLayer(m) && map.removeLayer(m));
+  AppState.marcadoresLegenda = AppState.marcadoresLegenda.filter((m) => m.options.labelType !== "pivot");
+
+  clearEditablePivotLayers();
+
+  AppState.lastPivosDataDrawn.forEach((pivot) => {
+    try {
+      createEditablePivotMarker(pivot);
+      createResizeHandle(pivot);
+    } catch (err) {
+      console.error("Falha ao criar marcador editável do pivô:", pivot && pivot.nome, err);
+    }
+  });
+}
+
 function enablePivoEditingMode() {
   AppState.modoEdicaoPivos = true;
   AppState.historyStack = [];
@@ -808,31 +850,7 @@ function enablePivoEditingMode() {
   const undoBtn = document.getElementById("desfazer-edicao");
   undoBtn && (undoBtn.disabled = true);
 
-  AppState.marcadoresPivos.forEach((marker) => map.removeLayer(marker));
-  AppState.marcadoresPivos = [];
-
-  AppState.marcadoresLegenda.filter((m) => m.options.labelType === "pivot").forEach((m) => map.hasLayer(m) && map.removeLayer(m));
-  AppState.marcadoresLegenda = AppState.marcadoresLegenda.filter((m) => m.options.labelType !== "pivot");
-
-  Object.values(AppState.pivotsMap).forEach((marker) => marker && map.hasLayer(marker) && map.removeLayer(marker));
-  AppState.pivotsMap = {};
-
-  Object.values(AppState.resizeHandlesMap || {}).forEach((handle) => handle && map.hasLayer(handle) && map.removeLayer(handle));
-  AppState.resizeHandlesMap = {};
-
-  AppState.lastPivosDataDrawn.forEach((pivot) => {
-    try {
-      createEditablePivotMarker(pivot);
-      createResizeHandle(pivot);
-    } catch (err) {
-      // Se a criação do marcador de UM pivô falhar, não pode travar
-      // os outros nem passar em branco — sem isso, um erro aqui
-      // fazia o pivô ficar sem pino/alça até fechar e reabrir o
-      // menu (que chama esta mesma função de novo do zero).
-      console.error("Falha ao criar marcador editável do pivô:", pivot && pivot.nome, err);
-    }
-  });
-
+  rebuildEditablePivotMarkers();
   mostrarMensagem(t("messages.info.edit_mode_activated"), "sucesso");
 }
 
@@ -848,13 +866,7 @@ function disablePivoEditingMode() {
   // volta pro círculo "plano" (sem pino/alça arrastáveis) igual no
   // desktop, em vez de deixar os controles de edição visíveis pra
   // sempre.
-  Object.values(AppState.pivotsMap).forEach((marker) => {
-    marker && map.hasLayer(marker) && map.removeLayer(marker);
-  });
-  AppState.pivotsMap = {};
-
-  Object.values(AppState.resizeHandlesMap || {}).forEach((handle) => handle && map.hasLayer(handle) && map.removeLayer(handle));
-  AppState.resizeHandlesMap = {};
+  clearEditablePivotLayers();
 
   drawPivos(AppState.lastPivosDataDrawn, false);
   mostrarMensagem(t("messages.info.positions_updated_resimulate"), "sucesso");
