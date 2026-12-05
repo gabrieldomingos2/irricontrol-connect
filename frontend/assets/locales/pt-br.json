@@ -239,6 +239,7 @@
         "coordinate_input_empty": "Insira uma coordenada para buscar.",
         "invalid_coordinate_format": "Formato de coordenada inválido. Use DMS (ex.: 19°26'S 44°29'W) ou Decimal (ex.: -19.44 -44.49).",
         "draw_pivot_radius_too_small": "Raio muito pequeno. Desenho cancelado. Clique novamente para definir o centro.",
+        "draw_pacman_opening_too_small": "Abertura do Pac-Man muito pequena. Desenho cancelado. Clique novamente para definir o centro.",
         "generic_error": "Erro inesperado. Tente novamente.",
         "mapbox_token_unavailable": "Mapa 3D indisponível no momento.",
         "template_load_fail": "Falha ao buscar templates. Verifique sua conexão.",

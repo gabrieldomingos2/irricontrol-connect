@@ -240,6 +240,7 @@
       "coordinate_input_empty": "Enter a coordinate to search.",
       "invalid_coordinate_format": "Invalid coordinate format. Use DMS (e.g., 19°26'S 44°29'W) or Decimal (e.g., -19.44 -44.49).",
       "draw_pivot_radius_too_small": "Radius too small. Drawing cancelled. Click again to set the center.",
+      "draw_pacman_opening_too_small": "Pac-Man opening too small. Drawing cancelled. Click again to set the center.",
       "generic_error": "Unexpected error. Please try again.",
       "mapbox_token_unavailable": "3D map is currently unavailable.",
       "template_load_fail": "Failed to fetch templates. Check your connection.",

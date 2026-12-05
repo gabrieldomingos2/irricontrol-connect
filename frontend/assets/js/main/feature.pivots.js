@@ -163,6 +163,12 @@ function teardownPivotDrawingModes() {
 // dois: dá feedback imediato e ainda é ajustável arrastando depois.
 const DEFAULT_PREVIEW_RADIUS_M = 60;
 
+// Menor raio aceito ao desenhar um pivô (circular, setorial ou Pac-Man).
+const MIN_PIVOT_RADIUS_M = 10;
+// Menor abertura ("boca") aceita no Pac-Man, em graus. Com início == fim a
+// área irrigada saía zerada.
+const MIN_PACMAN_OPENING_DEG = 1;
+
 function defaultTempEdgePoint(center, bearingDeg = 90) {
   return typeof center.destination == "function" ? center.destination(DEFAULT_PREVIEW_RADIUS_M, bearingDeg) : center;
 }
@@ -208,8 +214,7 @@ async function handleIrripumpDrawClick(event) {
 
   mostrarLoader(true);
   try {
-    const nextNumber = AppState.lastBombasDataDrawn.length + 1;
-    const name = `${t("entity_names.irripump")} ${String(nextNumber).padStart(2, "0")}`;
+    const name = `${t("entity_names.irripump")} ${String(getNextIrripumpNumber()).padStart(2, "0")}`;
     const bomba = {
       nome: name,
       lat: event.latlng.lat,
@@ -274,12 +279,22 @@ function handlePivotDrawMouseMove(event) {
 // mostra a mensagem de erro). Chamada pelo 2º toque/clique do fluxo
 // de desenho (handlePivotDrawClick), igual no desktop e no mobile.
 async function finalizeCircularPivot(center, edge) {
+  // Mesmo limite do setorial/Pac-Man. Sem isso um duplo clique criava um
+  // pivô de poucos metros (ou raio 0: o mapa mostrava 100 m, o KMZ saía com
+  // um ciclo degenerado e a edição não tinha alça para corrigir).
+  const radius = center.distanceTo(edge);
+  if (radius < MIN_PIVOT_RADIUS_M) {
+    typeof removeTempCircle == "function" && removeTempCircle();
+    removeDrawingTooltip(map);
+    mostrarMensagem(t("messages.errors.draw_pivot_radius_too_small"), "erro");
+    return null;
+  }
+
   mostrarLoader(true);
   try {
     // Nome calculado aqui mesmo (igual ao setorial/pac-man). Antes ia uma
     // chamada ao servidor só pra isso, enviando TODOS os pivôs com seus
     // contornos — uma ida e volta a mais pra cada pivô desenhado.
-    const radius = center.distanceTo(edge);
     const newPivot = {
       nome: `${t("entity_names.pivot")} ${getNextPivotNumber()}`,
       lat: center.lat,
@@ -1099,6 +1114,21 @@ function handleCancelDraw(event) {
   }
 }
 
+// Próximo número de Irripump: o maior existente + 1. Antes era
+// "quantidade + 1": criar 01, 02, 03, excluir o 01 e criar outro gerava um
+// segundo "Irripump 03" (e a reavaliação casava a bomba errada pelo nome).
+function getNextIrripumpNumber() {
+  let highest = 0;
+  const label = escapeRegExp(t("entity_names.irripump") || "Irripump");
+  const pattern = new RegExp(`(?:${label}|Irripump)\\s+(\\d+)$`, "i");
+  (AppState.lastBombasDataDrawn || []).forEach((bomba) => {
+    const match = String(bomba.nome || "").match(pattern);
+    const num = match ? parseInt(match[1], 10) : 0;
+    num > highest && (highest = num);
+  });
+  return Math.max(highest, (AppState.lastBombasDataDrawn || []).length) + 1;
+}
+
 function getNextPivotNumber() {
   let highest = 0;
   const pivotLabel = escapeRegExp(t("entity_names.pivot") || "Pivô");
@@ -1149,7 +1179,8 @@ async function finalizeSectorPivot(center, edge) {
   const distance = center.distanceTo(edge);
   typeof removeTempSector == "function" && removeTempSector();
 
-  if (distance < 10) {
+  if (distance < MIN_PIVOT_RADIUS_M) {
+    removeDrawingTooltip(map);
     mostrarMensagem(t("messages.errors.draw_pivot_radius_too_small"), "erro");
     return null;
   }
@@ -1280,13 +1311,26 @@ function handlePacmanDrawMouseMove(event) {
 // pivô criado, ou null se o raio ficou pequeno demais. Chamada pelo
 // 3º toque/clique do fluxo de desenho, igual no desktop e no mobile.
 async function finalizePacmanPivot(center, radiusPoint, endPoint) {
+  // Validação antes do loader, com a mensagem certa (antes o erro de raio
+  // virava um "erro genérico" sem detalhe).
+  const radius = center.distanceTo(radiusPoint);
+  const startAngle = calculateBearing(center, radiusPoint);
+  const endAngle = calculateBearing(center, endPoint);
+  const opening = _normalizeAngle(endAngle - startAngle);
+  const invalidKey = radius < MIN_PIVOT_RADIUS_M
+    ? "draw_pivot_radius_too_small"
+    : opening < MIN_PACMAN_OPENING_DEG || opening > 360 - MIN_PACMAN_OPENING_DEG
+      ? "draw_pacman_opening_too_small"
+      : null;
+  if (invalidKey) {
+    typeof removeTempPacman == "function" && removeTempPacman();
+    removeDrawingTooltip(map);
+    mostrarMensagem(t(`messages.errors.${invalidKey}`), "erro");
+    return null;
+  }
+
   mostrarLoader(true);
   try {
-    const radius = center.distanceTo(radiusPoint);
-    if (radius < 10) throw new Error(t("messages.errors.draw_pivot_radius_too_small"));
-
-    const startAngle = calculateBearing(center, radiusPoint);
-    const endAngle = calculateBearing(center, endPoint);
     const nextNumber = getNextPivotNumber();
     const pivot = {
       nome: `${t("entity_names.pivot")} ${nextNumber}`,
