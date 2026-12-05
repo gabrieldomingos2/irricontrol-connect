@@ -200,6 +200,7 @@
       "template_locked": "Template Brazil V6 100dBm locked again."
     },
     "errors": {
+        "app_start_fail": "The application could not be loaded. Check your connection. Reload the page now?",
         "session_expired": "Session expired. Please log in again.",
         "auth_generic": "Authentication error.",
         "login_fill_fields": "Fill in username and password.",

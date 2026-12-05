@@ -199,6 +199,7 @@
       "template_locked": "Plantilla Brazil V6 100dBm bloqueada nuevamente."
     },
     "errors": {
+        "app_start_fail": "No se pudo cargar la aplicación. Verifique la conexión. ¿Recargar la página ahora?",
         "session_expired": "Sesion expirada. Inicie sesion de nuevo.",
         "auth_generic": "Error al autenticar.",
         "login_fill_fields": "Complete usuario y contraseña.",

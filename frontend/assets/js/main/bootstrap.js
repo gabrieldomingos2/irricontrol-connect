@@ -15,29 +15,57 @@ function loadMainScript(src) {
     script.defer = true;
     script.setAttribute("data-main-module", src);
     script.onload = () => resolve();
-    script.onerror = () => reject(new Error(`Falha ao carregar ${src}`));
+    script.onerror = () => {
+      script.remove(); // sem isso, uma nova tentativa acharia a tag e "resolveria" sem o código
+      reject(new Error(`Falha ao carregar ${src}`));
+    };
     document.head.appendChild(script);
   });
 }
 
-const mainModulesReady = window.__mainModulesReady || (window.__mainModulesReady = (async () => {
-  for (const src of MAIN_MODULE_SCRIPTS) await loadMainScript(src);
-})());
+// Se o carregamento falhar (rede caiu, deploy no meio), a promise é descartada
+// para que o próximo login/recarga tente de novo, em vez de ficar rejeitada pra sempre.
+let mainModulesPromise = null;
 
 function onMainModulesReady() {
-  return mainModulesReady;
+  return mainModulesPromise || (mainModulesPromise = (async () => {
+    for (const src of MAIN_MODULE_SCRIPTS) await loadMainScript(src);
+  })().catch((err) => {
+    mainModulesPromise = null;
+    throw err;
+  }));
 }
 
-document.addEventListener("DOMContentLoaded", async () => {
-  await onMainModulesReady();
-  if (!window.Auth?.getToken?.()) return;
-  await initApp();
-});
+// Antes as falhas aqui eram silenciosas: a tela ficava parada sem nenhum aviso.
+// As traduções podem ainda não ter carregado, então há um texto em pt-BR de reserva.
+function reportAppStartFailure(err) {
+  console.error("Falha ao iniciar o app:", err);
+  const key = "messages.errors.app_start_fail";
+  const translated = typeof t == "function" ? t(key) : key;
+  const msg = translated && translated !== key
+    ? translated
+    : "Não foi possível carregar o aplicativo. Verifique a conexão e recarregue a página.";
+  if (window.confirm(msg)) window.location.reload();
+}
 
-window.addEventListener("auth:login", async () => {
-  await onMainModulesReady();
-  await initApp();
-});
+async function startAppIfReady({ requireToken }) {
+  try {
+    await onMainModulesReady();
+    if (requireToken && !window.Auth?.getToken?.()) return;
+    await initApp();
+  } catch (err) {
+    // Ainda na tela de login: o próximo login tenta carregar de novo.
+    if (requireToken && !window.Auth?.getToken?.()) {
+      console.warn("Módulos principais não carregaram; nova tentativa no login.", err);
+      return;
+    }
+    reportAppStartFailure(err);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => startAppIfReady({ requireToken: true }));
+
+window.addEventListener("auth:login", () => startAppIfReady({ requireToken: false }));
 
 // O app só pode ser montado UMA vez. Sem essa trava, quem dava F5 (já logado)
 // e depois saía/entrava de novo rodava o initApp pela 2ª vez: o mapa era

@@ -199,6 +199,7 @@
         "template_locked": "Template Brazil V6 100dBm bloqueado novamente."
     },
     "errors": {
+        "app_start_fail": "Não foi possível carregar o aplicativo. Verifique a conexão. Recarregar a página agora?",
         "session_expired": "Sessao expirada. Faca login novamente.",
         "auth_generic": "Erro ao autenticar.",
         "login_fill_fields": "Preencha usuário e senha.",
