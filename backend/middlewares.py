@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 from uuid import uuid4
 
 from starlette.types import Scope, Receive, Send
 
 from backend.logging_config import set_job_id, clear_job_id, set_user, clear_user
+
+_REQUEST_ID_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 logger = logging.getLogger("irricontrol")
 
@@ -93,7 +96,11 @@ class RequestContextMiddleware:
         except Exception:
             headers = {}
 
-        req_id: str = headers.get("x-request-id") or str(uuid4())
+        # Só aceita o id do cliente se for curto e "limpo": ele vai para todos
+        # os logs e para o header da resposta (valor gigante/estranho poluía
+        # o log e podia quebrar o encode latin-1 do header).
+        req_id_in = headers.get("x-request-id") or ""
+        req_id: str = req_id_in if _REQUEST_ID_RE.fullmatch(req_id_in) else str(uuid4())
         set_job_id(req_id)
 
         method: str = scope.get("method", "-")

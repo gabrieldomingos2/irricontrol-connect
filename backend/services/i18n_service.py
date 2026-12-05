@@ -223,6 +223,12 @@ class TranslationService:
         - returns `default` if provided; otherwise falls back to the key itself.
         """
         lang_code = _normalize_lang(lang_code)
+        # O idioma vem do cliente (payload.language). Idioma desconhecido vira
+        # o primeiro idioma carregado da cadeia de fallback: sem isso cada
+        # valor arbitrário criava entradas novas no cache, que crescia sem fim.
+        if lang_code not in self.translations:
+            chain = self._resolve_fallback_chain(lang_code)
+            lang_code = chain[0] if chain else self.default_lang
 
         def translator(key: str, default: Optional[str] = None, **kwargs: Any) -> str:
             text = self._get_text(lang_code, key)
