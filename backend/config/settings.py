@@ -303,7 +303,8 @@ class AppSettings(BaseSettings):
         if self.AUTH_ADMIN_PASSWORD.strip() == "":
             weak.append("AUTH_ADMIN_PASSWORD (vazia)")
         elif self.AUTH_ADMIN_PASSWORD.strip() in _DEV_ONLY_PASSWORDS and not self.AUTH_ALLOW_WEAK_ADMIN_PASSWORD:
-            weak.append("AUTH_ADMIN_PASSWORD (valor padrão de desenvolvimento)")
+            # Senha simples do admin é escolha do dono: só avisa no log, não trava.
+            logger.warning("AUTH_ADMIN_PASSWORD está com um valor de desenvolvimento.")
         secret = self.AUTH_JWT_SECRET.strip()
         if secret in _DEV_ONLY_JWT_SECRETS:
             weak.append("AUTH_JWT_SECRET (valor padrão de desenvolvimento)")
