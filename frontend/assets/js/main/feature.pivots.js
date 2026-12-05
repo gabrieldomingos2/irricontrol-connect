@@ -30,20 +30,36 @@ function attachTouchDrawSupport(mouseMoveHandler, clickHandler) {
   const TAP_THRESHOLD_PX = 12; // acima disso, foi arrasto, não um toque simples
   let startPoint = null;
   let lastLatLng = null;
+  // Gesto com 2+ dedos (pinça de zoom): nunca finaliza o desenho.
+  let multiTouch = false;
 
+  // mouseEventToContainerPoint desconta a escala CSS do container (a UI do
+  // desktop roda com transform: scale(0.8)); a conta "clientX - rect.left"
+  // dava pixels de TELA e deslocava a forma em tablets/notebooks touch.
   function pointFromTouch(touch) {
-    const rect = container.getBoundingClientRect();
-    return L.point(touch.clientX - rect.left, touch.clientY - rect.top);
+    return map.mouseEventToContainerPoint(touch);
   }
 
   function onTouchStart(ev) {
-    if (!ev.touches || ev.touches.length !== 1) return;
+    if (!ev.touches) return;
+    if (ev.touches.length !== 1) {
+      multiTouch = true;
+      return;
+    }
+    // Gesto novo: não herda a posição do gesto anterior.
+    multiTouch = false;
+    lastLatLng = null;
     startPoint = pointFromTouch(ev.touches[0]);
     map.dragging && map.dragging.disable();
   }
 
   function onTouchMove(ev) {
-    if (!ev.touches || ev.touches.length !== 1) return;
+    if (!ev.touches) return;
+    if (ev.touches.length !== 1) {
+      multiTouch = true;
+      return;
+    }
+    if (multiTouch) return;
     const point = pointFromTouch(ev.touches[0]);
     lastLatLng = map.containerPointToLatLng(point);
     // containerPoint é necessário porque updateDrawingTooltip (ui.js)
@@ -56,10 +72,14 @@ function attachTouchDrawSupport(mouseMoveHandler, clickHandler) {
   }
 
   function onTouchEnd(ev) {
+    // Ainda há dedo na tela (um dos dedos da pinça saiu): espera o último.
+    if (ev.touches && ev.touches.length > 0) return;
     const start = startPoint;
+    const wasMultiTouch = multiTouch;
     startPoint = null;
+    multiTouch = false;
     map.dragging && map.dragging.enable();
-    if (!start || !lastLatLng) return;
+    if (wasMultiTouch || !start || !lastLatLng) return;
 
     const endTouch = ev.changedTouches && ev.changedTouches[0];
     const endPoint = endTouch && pointFromTouch(endTouch);
@@ -79,6 +99,7 @@ function attachTouchDrawSupport(mouseMoveHandler, clickHandler) {
     // tela, ligação chegando etc.) — não finaliza o desenho, só
     // devolve o mapa pro estado normal pra não ficar travado.
     startPoint = null;
+    multiTouch = false;
     map.dragging && map.dragging.enable();
   }
 
