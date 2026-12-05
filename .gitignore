@@ -55,3 +55,6 @@ backend/static/arquivos/*
 backend/arquivos/
 backend/arquivos/cache/
 backend/arquivos/dem_cache/
+
+# === Legenda "overlay" copiada da .key.png pelo exportador de KMZ (gerada em execução) ===
+backend/static/imagens/*.overlay.png
