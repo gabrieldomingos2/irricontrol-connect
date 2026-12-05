@@ -2,7 +2,7 @@
 // feature.diagnostic.js, elevation-profile.js, feature.elevation-profile.js,
 // feature.pivots.js, feature.repeaters.js e feature.project-tree.js, nessa ordem -
 // so carregado apos o login para nao pesar a tela inicial de quem nao logou.
-const MAIN_MODULE_SCRIPTS = ["dist/main-modules.bundle.js?v=36"];
+const MAIN_MODULE_SCRIPTS = ["dist/main-modules.bundle.js?v=37"];
 
 function loadMainScript(src) {
   return new Promise((resolve, reject) => {
