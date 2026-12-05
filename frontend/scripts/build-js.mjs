@@ -82,7 +82,7 @@ async function buildBundle({ name, files }) {
 }
 
 async function main() {
-  const results = await Promise.all(BUNDLES.map(buildBundle));
+  await Promise.all(BUNDLES.map(buildBundle));
   if (watch) {
     console.log("[build-js] watch mode active, press Ctrl+C to stop");
     // Keep the process alive; esbuild's watch contexts run in the background.

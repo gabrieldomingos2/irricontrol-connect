@@ -7,12 +7,16 @@
     "build:css": "tailwindcss -i ./assets/css/tailwind.css -o ./dist/output.css --minify",
     "build:js": "node scripts/build-js.mjs",
     "watch:js": "node scripts/build-js.mjs --watch",
-    "build": "npm run build:css && npm run build:js"
+    "build": "npm run build:css && npm run build:js",
+    "lint": "eslint ."
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@tailwindcss/cli": "^4.3.3",
     "autoprefixer": "^10.6.2",
     "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
     "postcss": "^8.5.32",
     "tailwindcss": "^4.3.3",
     "vite": "^8.3.5"
