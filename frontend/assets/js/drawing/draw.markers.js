@@ -70,10 +70,17 @@ function removeRenameMenu() {
   document.querySelector(".rename-menu")?.remove();
 }
 
-function drawAntenaCandidates(candidates) {
+// append: true só ACRESCENTA (ex.: devolver ao mapa a torre do estudo
+// principal que foi excluído). Sem ele o grupo é limpo e redesenhado — e
+// excluir o estudo principal apagava as OUTRAS torres do KMZ do mapa.
+function drawAntenaCandidates(candidates, { append = false } = {}) {
   if (!map || !AppState.antenaCandidatesLayerGroup) return;
 
-  AppState.antenaCandidatesLayerGroup.clearLayers();
+  if (!append) {
+    AppState.antenaCandidatesLayerGroup.clearLayers();
+    // Os rótulos saíram do mapa junto com o grupo: tira também da lista.
+    AppState.marcadoresLegenda = AppState.marcadoresLegenda.filter((l) => l.options.labelType !== "antena_candidate");
+  }
 
   (candidates || []).forEach((candidate) => {
     const customId = `candidate-${candidate.nome}-${candidate.lat}`;

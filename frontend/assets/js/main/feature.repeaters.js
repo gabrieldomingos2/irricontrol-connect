@@ -29,7 +29,7 @@ async function handleDeleteMainStudy() {
   AppState.antenaGlobal = null;
   AppState.marcadorAntena = null;
 
-  originalCandidate && drawAntenaCandidates([originalCandidate]);
+  originalCandidate && drawAntenaCandidates([originalCandidate], { append: true });
   await reavaliarPivosViaAPI();
   atualizarPainelDados();
   updatePdfButtonState(hasActiveCoverageOverlays());
