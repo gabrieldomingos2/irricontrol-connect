@@ -14,6 +14,7 @@ from pathlib import Path
 from fastapi.concurrency import run_in_threadpool
 
 from backend.config import settings
+from backend.services import tile_cache
 
 logger = logging.getLogger("irricontrol")
 
@@ -71,12 +72,20 @@ async def cleanup_old_jobs() -> None:
         )
 
 
+async def trim_tile_cache() -> None:
+    """Applies the size/age limits of the satellite tile cache."""
+    removed = await run_in_threadpool(tile_cache.trim)
+    if removed:
+        logger.info("Tile cache cleanup: removed %d tile(s).", removed)
+
+
 async def run_periodic_cleanup() -> None:
-    """Background loop: cleans up old jobs on startup, then on a fixed interval."""
+    """Background loop: cleans up on startup, then on a fixed interval."""
     interval_seconds = settings.JOB_CLEANUP_INTERVAL_HOURS * 3600
     while True:
-        try:
-            await cleanup_old_jobs()
-        except Exception as e:
-            logger.error("Job cleanup run failed: %s", e, exc_info=True)
+        for task in (cleanup_old_jobs, trim_tile_cache):
+            try:
+                await task()
+            except Exception as e:
+                logger.error("Cleanup step %s failed: %s", task.__name__, e, exc_info=True)
         await asyncio.sleep(interval_seconds)

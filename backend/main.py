@@ -75,6 +75,7 @@ async def lifespan(app: FastAPI):
         await cleanup_task
     except asyncio.CancelledError:
         pass
+    await tiles.close_client()
     logger.info("Application shutting down (lifespan shutdown).")
 
 

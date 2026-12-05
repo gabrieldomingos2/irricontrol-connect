@@ -7,6 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from pydantic import BaseModel
 
 from backend.config import settings
+from backend.routers.validators import client_ip as _client_ip
 from backend.services import access_log
 from .deps import require_auth
 from .security import create_access_token
@@ -22,25 +23,6 @@ class LoginRequest(BaseModel):
 class LoginResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
-
-
-def _client_ip(request: Request) -> str:
-    """
-    Resolve o IP real do cliente para fins de rate limit de login.
-
-    X-Forwarded-For pode conter uma cadeia "cliente, proxy1, proxy2, ...".
-    O primeiro valor é enviado pelo próprio cliente e pode ser forjado
-    livremente (bastava mandar um X-Forwarded-For diferente a cada
-    tentativa para contornar o bloqueio de força bruta). O nosso proxy
-    confiável (edge da Render) sempre acrescenta o IP real da conexão como
-    o ÚLTIMO valor da lista, então é esse que usamos.
-    """
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        parts = [p.strip() for p in forwarded.split(",") if p.strip()]
-        if parts:
-            return parts[-1]
-    return request.client.host if request.client else "unknown"
 
 
 @router.post("/login", response_model=LoginResponse)

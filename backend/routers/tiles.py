@@ -5,13 +5,15 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
-from pathlib import Path
+import time
+from collections import deque
 
 import anyio
 import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
 
-from backend.config import settings
+from backend.routers.validators import client_ip
+from backend.services import tile_cache
 
 logger = logging.getLogger("irricontrol")
 
@@ -21,8 +23,6 @@ router = APIRouter(
 )
 
 GOOGLE_SATELLITE_SUBDOMAINS = ["mt0", "mt1", "mt2", "mt3"]
-
-TILE_CACHE_DIR = settings.ARQUIVOS_DIR_PATH / "cache" / "tiles"
 
 # Google satellite goes up to ~z22; anything beyond that isn't a real tile.
 MAX_TILE_ZOOM = 22
@@ -42,6 +42,16 @@ _client: httpx.AsyncClient | None = None
 _CONCURRENCY_LIMIT = 16
 _tile_semaphore = asyncio.Semaphore(_CONCURRENCY_LIMIT)
 
+# A rota é aberta (o <img> do Leaflet não manda o token). Para ela não virar
+# um proxy livre para o Google, cada IP pode disparar no máximo
+# _MISS_LIMIT_PER_WINDOW buscas NOVAS no provedor por janela — tiles que já
+# estão em cache não contam. Uma tela do mapa usa ~30 tiles; zoom/pan rápido
+# e a captura do relatório ficam bem abaixo do limite.
+_MISS_WINDOW_SECONDS = 60.0
+_MISS_LIMIT_PER_WINDOW = 300
+_MAX_TRACKED_IPS = 10_000
+_misses_by_ip: dict[str, deque[float]] = {}
+
 
 def _get_client() -> httpx.AsyncClient:
     global _client
@@ -53,19 +63,40 @@ def _get_client() -> httpx.AsyncClient:
     return _client
 
 
-def _read_cache(path: Path) -> bytes | None:
-    try:
-        return path.read_bytes()
-    except FileNotFoundError:
-        return None
+async def close_client() -> None:
+    """Fecha o cliente HTTP compartilhado (chamado no shutdown do app)."""
+    global _client
+    if _client is not None:
+        await _client.aclose()
+        _client = None
 
 
-def _write_cache(path: Path, content: bytes) -> None:
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content)
-    except OSError as e:
-        logger.warning("Failed to cache tile %s: %s", path, e)
+def _register_miss(ip: str) -> bool:
+    """Registra uma busca no provedor; False se o IP passou do limite."""
+    now = time.monotonic()
+    if ip not in _misses_by_ip and len(_misses_by_ip) >= _MAX_TRACKED_IPS:
+        # Descarta IPs sem atividade recente para o dict não crescer sem fim.
+        stale = [k for k, v in _misses_by_ip.items() if not v or now - v[-1] > _MISS_WINDOW_SECONDS]
+        for stale_ip in stale:
+            del _misses_by_ip[stale_ip]
+    hits = _misses_by_ip.setdefault(ip, deque())
+    while hits and now - hits[0] > _MISS_WINDOW_SECONDS:
+        hits.popleft()
+    if len(hits) >= _MISS_LIMIT_PER_WINDOW:
+        return False
+    hits.append(now)
+    return True
+
+
+def _tile_response(content: bytes, media_type: str) -> Response:
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={
+            "Access-Control-Allow-Origin": "*",
+            "Cache-Control": "public, max-age=86400",
+        },
+    )
 
 
 @router.get("/satellite/{z}/{x}/{y}")
@@ -87,25 +118,25 @@ async def get_satellite_tile(request: Request, z: int, x: int, y: int) -> Respon
     if not (0 <= z <= MAX_TILE_ZOOM and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
         raise HTTPException(status_code=400, detail="Coordenadas de tile inválidas.")
 
-    cache_path = TILE_CACHE_DIR / str(z) / str(x) / f"{y}.jpg"
+    cache_path = tile_cache.tile_path(z, x, y)
 
     async with _tile_semaphore:
         if await request.is_disconnected():
             raise HTTPException(status_code=499, detail="Cliente desconectado.")
 
-        cached = await anyio.to_thread.run_sync(_read_cache, cache_path)
+        cached = await anyio.to_thread.run_sync(tile_cache.read, cache_path)
         if cached is not None:
-            return Response(
-                content=cached,
-                media_type="image/jpeg",
-                headers={
-                    "Access-Control-Allow-Origin": "*",
-                    "Cache-Control": "public, max-age=86400",
-                },
-            )
+            return _tile_response(cached, "image/jpeg")
 
         if await request.is_disconnected():
             raise HTTPException(status_code=499, detail="Cliente desconectado.")
+
+        if not _register_miss(client_ip(request)):
+            raise HTTPException(
+                status_code=429,
+                detail="Muitas requisições de tiles. Tente novamente em instantes.",
+                headers={"Retry-After": str(int(_MISS_WINDOW_SECONDS))},
+            )
 
         subdomain = random.choice(GOOGLE_SATELLITE_SUBDOMAINS)
         url = f"https://{subdomain}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"
@@ -117,18 +148,15 @@ async def get_satellite_tile(request: Request, z: int, x: int, y: int) -> Respon
             raise HTTPException(status_code=502, detail="Falha ao buscar tile do provedor.")
 
         if resp.status_code != 200:
-            raise HTTPException(status_code=resp.status_code, detail="Tile não encontrado.")
+            # Não repassa o status do provedor como está (um 3xx/5xx do Google
+            # não faz sentido para o navegador nesta rota).
+            status = 404 if resp.status_code == 404 else 502
+            raise HTTPException(status_code=status, detail="Tile não encontrado.")
 
         if await request.is_disconnected():
             raise HTTPException(status_code=499, detail="Cliente desconectado.")
 
-        await anyio.to_thread.run_sync(_write_cache, cache_path, resp.content)
+        if tile_cache.has_room():
+            await anyio.to_thread.run_sync(tile_cache.write, cache_path, resp.content)
 
-        return Response(
-            content=resp.content,
-            media_type=resp.headers.get("content-type", "image/jpeg"),
-            headers={
-                "Access-Control-Allow-Origin": "*",
-                "Cache-Control": "public, max-age=86400",
-            },
-        )
+        return _tile_response(resp.content, resp.headers.get("content-type", "image/jpeg"))

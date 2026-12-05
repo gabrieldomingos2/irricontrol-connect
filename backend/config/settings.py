@@ -130,6 +130,10 @@ class AppSettings(BaseSettings):
     JOB_RETENTION_DAYS: int = 30
     JOB_CLEANUP_INTERVAL_HOURS: int = 24
 
+    # Cache em disco do proxy de tiles de satélite (ver services/tile_cache.py).
+    TILE_CACHE_MAX_MB: int = 512
+    TILE_CACHE_MAX_AGE_DAYS: int = 30
+
     @property
     def STATIC_DIR_PATH(self) -> Path:
         return self.BACKEND_DIR / self.STATIC_DIR_NAME
