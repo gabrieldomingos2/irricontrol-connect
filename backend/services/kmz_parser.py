@@ -36,10 +36,10 @@ KML_NAMESPACE: Dict[str, str] = {}
 # só valem quando o nome NÃO é de pivô nem de bomba ("Pivô Central 3",
 # "Bomba da Sede" e "Poço Base 2" viravam antena).
 STRONG_ANTENNA_KEYWORDS: frozenset = frozenset({
-    "antena", "torre", "repetidora",
+    "antena", "torre", "repetidora", "repetidor",
     "antenna", "tower", "repeater",
     "antenne", "turm", "funkmast",
-    "антенна", "башня", "репитер",
+    "антенна", "башня", "репитер", "ретранслятор",
 })
 
 # ---------------------------------------------------------------------------
@@ -54,7 +54,13 @@ CIRCLE_MIN_VERTICES: int = 15
 CORNER_ANGLE_THRESHOLD: float = 30.0
 # Max allowed sharp corners: circle=0, sector=1-3, rectangle=4, polygon=many.
 CIRCLE_MAX_SHARP_CORNERS: int = 3
-HEIGHT_REGEX = re.compile(r"[\s-]*(\d+)\s*(m|metros|м)\s*$", re.IGNORECASE)
+HEIGHT_REGEX = re.compile(r"[\s-]*(\d+(?:[.,]\d+)?)\s*(m|metros|м)\s*$", re.IGNORECASE)
+
+
+def _parse_height(text: str) -> float | int:
+    """ "12" -> 12, "12.5"/"12,5" -> 12.5 (inteiro continua int, como antes)."""
+    value = float(text.replace(",", "."))
+    return int(value) if value.is_integer() else value
 # KML de fazenda real fica na casa de poucos MB. O limite antigo (200 MB) virava
 # uma árvore XML de vários GB na memória — a instância tem só 512 MB.
 MAX_KML_UNCOMPRESSED_BYTES: int = 30 * 1024 * 1024
@@ -95,6 +101,15 @@ class BombaData(CoordsDict):
 # ---------------------------------------------------------------------------
 # Funções auxiliares
 # ---------------------------------------------------------------------------
+def _kw_in(keywords, nome_norm: str) -> bool:
+    """
+    Palavra-chave casando no INÍCIO de uma palavra do nome. Antes era
+    substring pura: "site" batia em "visite", "well" em "dwell", "post" em
+    "compost". Continua aceitando plural/sufixo ("torres", "pivôs").
+    """
+    return any(re.search(r"(?<!\w)" + re.escape(kw), nome_norm) for kw in keywords)
+
+
 def normalizar_nome(nome: str) -> str:
     """Normaliza string para comparação com keywords (lower, sem especiais, espaços únicos)."""
     if not nome:
@@ -213,6 +228,7 @@ def _eh_forma_circular(coords_list: List[List[float]]) -> bool:
         circularity = (4 * math.pi * poly.area) / (poly.length ** 2)
         return circularity >= 0.45
     except Exception:
+        logger.debug("Falha no teste de circularidade.", exc_info=True)
         return False
 
 
@@ -284,8 +300,13 @@ def _consolidate_pivos(
     for ciclo in ciclos_parsed:
         try:
             poly = Polygon([(lon, lat) for lat, lon in ciclo["coordenadas"]])
-            poligonos_ciclos.append(poly if poly.is_valid else None)
+            if not poly.is_valid:
+                # Antes o ciclo com auto-interseção era ignorado na associação e
+                # o pivô do ponto ganhava um ciclo órfão duplicado ao lado.
+                poly = poly.buffer(0)
+            poligonos_ciclos.append(poly if poly.is_valid and not poly.is_empty else None)
         except Exception:
+            logger.debug("Ciclo '%s' sem polígono válido.", ciclo.get("nome_original_circulo"), exc_info=True)
             poligonos_ciclos.append(None)
 
     for pivo in pivos_de_pontos:
@@ -316,6 +337,11 @@ def _consolidate_pivos(
         final_pivos_list.append(pivo_final)
 
     nomes_pivos_existentes_normalizados = {normalizar_nome(p["nome"]) for p in final_pivos_list}
+    # O par sem nome ("ponta 1 reta"/"ponta 2 reta") só identifica o centro se
+    # houver um único ciclo órfão; antes ele era aplicado a TODOS e vários
+    # pivôs nasciam empilhados no mesmo ponto.
+    orfaos = [i for i in range(len(ciclos_parsed)) if i not in ciclos_ja_associados]
+    usar_par_generico = len(orfaos) == 1
     for i, ciclo_info in enumerate(ciclos_parsed):
         if i in ciclos_ja_associados:
             continue
@@ -327,7 +353,7 @@ def _consolidate_pivos(
         nome_ciclo_norm = normalizar_nome(ciclo_info["nome_original_circulo"])
         ponta1 = pontas_retas_map.get(f"ponta 1 reta {nome_ciclo_norm}")
         ponta2 = pontas_retas_map.get(f"ponta 2 reta {nome_ciclo_norm}")
-        if not (ponta1 and ponta2):
+        if not (ponta1 and ponta2) and usar_par_generico:
             ponta1 = pontas_retas_map.get("ponta 1 reta")
             ponta2 = pontas_retas_map.get("ponta 2 reta")
 
@@ -345,6 +371,7 @@ def _consolidate_pivos(
                 try:
                     centro_lat, centro_lon, _, _ = ponto_central_da_reta_maior(coordenadas_ciclo)
                 except Exception:
+                    logger.debug("Maior reta não encontrada; usando a média dos vértices.", exc_info=True)
                     if coordenadas_ciclo:
                         centro_lat = mean([c[0] for c in coordenadas_ciclo])
                         centro_lon = mean([c[1] for c in coordenadas_ciclo])
@@ -419,7 +446,7 @@ def _estimate_arc_center(coords_list: List[List[float]]) -> Optional[Tuple[float
                 if raio > 0 and math.hypot(cx, cy) < 5 * max(np.ptp(xs), np.ptp(ys), 1e-12):
                     return (lat0 + cy, lon0 + cx / k)
         except Exception:
-            pass
+            logger.debug("Ajuste de círculo do arco falhou.", exc_info=True)
 
     def _circumcenter(
         pa: List[float], pb: List[float], pc: List[float]
@@ -453,6 +480,7 @@ def _estimate_arc_center(coords_list: List[List[float]]) -> Optional[Tuple[float
         c = poly.centroid
         return (c.y, c.x)
     except Exception:
+        logger.debug("Centro do arco não estimado.", exc_info=True)
         return None
 
 
@@ -491,6 +519,7 @@ def _deduplicate_concentric_shapes(
                 poly = poly.buffer(0)
             area = poly.area
         except Exception:
+            logger.debug("Área do ciclo não calculada.", exc_info=True)
             area = 0.0
         entries.append((ciclo, center, area))
 
@@ -555,6 +584,7 @@ def _reconstruct_wedge_pivots(
                 poly = poly.buffer(0)
             polys.append(poly if not poly.is_empty else None)
         except Exception:
+            logger.debug("Fragmento de polígono inválido ignorado.", exc_info=True)
             polys.append(None)
 
     n = len(polys)
@@ -603,6 +633,7 @@ def _reconstruct_wedge_pivots(
         try:
             merged = unary_union([polys[i] for i in indices])
         except Exception:
+            logger.debug("União de fragmentos falhou.", exc_info=True)
             continue
         if merged.is_empty:
             continue
@@ -905,6 +936,10 @@ def _parse_placemark_data(placemark_node: ET.Element) -> Optional[Dict[str, Unio
             if len(parts) >= 2:
                 lon = float(parts[0])
                 lat = float(parts[1])
+                # "nan"/"inf" passam no float() e quebravam shapely/JSON adiante.
+                if not (math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
+                    logger.warning("Coordenada inválida ignorada em '%s': %s", nome_original, token)
+                    continue
                 parsed_coords.append([lat, lon])
         if not parsed_coords:
             return None
@@ -975,7 +1010,7 @@ def parse_gis_root(
 
         match = HEIGHT_REGEX.search(nome_original)
         if match:
-            altura = int(match.group(1))
+            altura = _parse_height(match.group(1))
             had_height = True
             nome_limpo_para_keywords = nome_original[: match.start()].strip()
         else:
@@ -988,13 +1023,13 @@ def parse_gis_root(
         if geo_type == "Point" and coords:
             lat, lon = coords[0][0], coords[0][1]
             eh_pivo = bool(
-                any(kw in nome_norm for kw in pivo_kws)
+                _kw_in(pivo_kws, nome_norm)
                 or pivot_num_regex.search(nome_original)
                 or pivot_pc_regex.match(nome_original.strip())
             )
-            eh_bomba = bool(any(kw in nome_norm for kw in bomba_kws) or bomba_name_regex.search(nome_original))
-            antena_forte = any(kw in nome_norm for kw in antena_fortes)
-            antena_fraca = any(kw in nome_norm for kw in antena_kws)
+            eh_bomba = bool(_kw_in(bomba_kws, nome_norm) or bomba_name_regex.search(nome_original))
+            antena_forte = _kw_in(antena_fortes, nome_norm)
+            antena_fraca = _kw_in(antena_kws, nome_norm)
 
             # Ordem: palavra forte de antena > pivô > bomba > palavra fraca de antena.
             if antena_forte or (antena_fraca and not eh_pivo and not eh_bomba):
