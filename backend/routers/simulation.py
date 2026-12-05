@@ -127,6 +127,11 @@ def _resolve_overlay_path(image_filename: str, job_id: str) -> Optional[Path]:
     canônico da CloudRF guarda a mesma imagem: nesse caso ela é restaurada.
     """
     path = _get_image_filepath_for_analysis(image_filename, job_id)
+    # Só imagens de cobertura. Sem isso, um nome como "<hash>.json" (índice
+    # interno do cache, com caminhos absolutos do servidor) era copiado do
+    # cache para /static/imagens/<job>/, que é servido sem login.
+    if path.suffix.lower() != ".png":
+        return None
     if path.is_file():
         return path
     cache_path = settings.SIMULATIONS_CACHE_PATH / path.name
