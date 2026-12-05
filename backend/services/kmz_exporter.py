@@ -178,6 +178,15 @@ def _get_formatted_entity_name_for_backend(
 # KML helpers
 # ---------------------------------------------------------------------------
 
+# Marca as coberturas geradas pelo app: na reimportação, só GroundOverlays com
+# essa marca (ou do formato antigo do app) viram cobertura no mapa.
+APP_COVERAGE_MARKER = "irricontrol_coverage"
+
+
+def _mark_app_coverage(ground: simplekml.GroundOverlay) -> None:
+    ground.extendeddata.newdata(name=APP_COVERAGE_MARKER, value="1")
+
+
 def _fmt_height(value: Any) -> str:
     """Altura para a tabela: "12m", "12.5m" ou "N/A" (antes um None virava "Nonem")."""
     if isinstance(value, bool) or value is None or value == "":
@@ -324,6 +333,7 @@ def _add_repeaters(
         ground = sub.newgroundoverlay(name=t("kml.overlays.coverage_for", name=nome_formatado))
         ground.icon.href = img_name
         ground.latlonbox.north, ground.latlonbox.south, ground.latlonbox.east, ground.latlonbox.west = n, s, e, w
+        _mark_app_coverage(ground)
         files.append((path_img, img_name))
 
         screen_rep = sub.newscreenoverlay(name=t("kml.colour_key_name"))
@@ -479,6 +489,7 @@ def build_kml_document_and_get_image_list(
         ground = sub.newgroundoverlay(name=t("kml.overlays.coverage_freq", freq=selected_template.frq))
         ground.icon.href = imagem_principal_nome_relativo
         ground.latlonbox.north, ground.latlonbox.south, ground.latlonbox.east, ground.latlonbox.west = n, s, e, w
+        _mark_app_coverage(ground)
         files_for_kmz.append((generated_images_dir / imagem_principal_nome_relativo, imagem_principal_nome_relativo))
 
         screen = folder.newscreenoverlay(name=t("kml.colour_key_name"))

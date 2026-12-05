@@ -49,3 +49,20 @@ def test_palavra_chave_so_no_inicio_da_palavra():
     # "site" dentro de "visite" não pode transformar o ponto em antena.
     antenas, _, _, _ = parse_gis_root(_kml([("Visitei", "-47,-15,0")]))
     assert antenas == []
+
+
+def test_so_coberturas_do_app_sao_restauradas():
+    from backend.services.kmz_parser import _is_app_coverage
+
+    marcada = ET.fromstring(
+        '<GroundOverlay><ExtendedData><Data name="irricontrol_coverage"><value>1</value></Data>'
+        "</ExtendedData></GroundOverlay>"
+    )
+    sem_marca = ET.fromstring("<GroundOverlay/>")
+    ponto_app = ET.fromstring('<Placemark><description>&lt;img src="IRRICONTROL.png"&gt;</description></Placemark>')
+
+    assert _is_app_coverage(marcada, "qualquer.png", None)
+    assert _is_app_coverage(sem_marca, "principal_xbee_tx35m_rx3m_latm15_lonm55.png", None)
+    assert _is_app_coverage(sem_marca, "kmz_01_ab12cd34.png", None)
+    assert _is_app_coverage(sem_marca, "imagem.png", ponto_app)
+    assert not _is_app_coverage(sem_marca, "foto_aerea.png", None)

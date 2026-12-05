@@ -781,6 +781,30 @@ def _png_pixel_count(data: bytes) -> Optional[int]:
         return None
 
 
+# Coberturas geradas pelo app (ver kmz_exporter.APP_COVERAGE_MARKER).
+_APP_COVERAGE_MARKER = "irricontrol_coverage"
+# Nomes de PNG do app em KMZs exportados antes da marca existir:
+# simulação ("principal_..."/"repetidora_...") e cobertura reimportada ("kmz_01_ab12cd34.png").
+_APP_COVERAGE_NAME_RE = re.compile(r"^(?:principal|repetidora)_.+\.png$|^kmz_\d+_[0-9a-f]{8}\.png$", re.IGNORECASE)
+# Logo que o exportador põe na descrição do ponto da antena.
+_APP_DESCRIPTION_LOGO = "IRRICONTROL.png"
+
+
+def _is_app_coverage(go: ET.Element, member: str, point_pm: Optional[ET.Element]) -> bool:
+    """
+    A GroundOverlay foi gerada pelo app? Imagens de terceiros (mapa da
+    fazenda, foto aérea, planta) eram restauradas como "cobertura de sinal",
+    pintavam o mapa e entravam na reavaliação dos pivôs.
+    """
+    for data in go.iter("Data"):
+        if data.get("name") == _APP_COVERAGE_MARKER:
+            return True
+    if _APP_COVERAGE_NAME_RE.match(Path(member).name):
+        return True
+    descricao = (point_pm.findtext("description") or "") if point_pm is not None else ""
+    return _APP_DESCRIPTION_LOGO in descricao
+
+
 def extract_coverage_overlays(
     caminho_kmz_str: str, pasta_imagens_job_str: str, root: Optional[ET.Element] = None
 ) -> List[Dict[str, object]]:
@@ -852,6 +876,11 @@ def extract_coverage_overlays(
                 # Ponto da antena: mesma pasta do overlay; se não houver, a pasta acima.
                 folder = parent_of.get(go)
                 point_pm = _first_point_placemark(folder) or _first_point_placemark(parent_of.get(folder) if folder is not None else None)
+
+                if not _is_app_coverage(go, member, point_pm):
+                    logger.info("GroundOverlay '%s' não é cobertura do app; ignorado.", member)
+                    total_bytes -= len(data)
+                    continue
 
                 nome = (go.findtext("name") or "").strip()
                 lat, lon = (s + n) / 2.0, (w + e) / 2.0
