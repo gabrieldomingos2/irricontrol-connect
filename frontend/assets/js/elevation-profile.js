@@ -41,12 +41,12 @@
       this.maxTiles = opts.maxTiles ?? 600;
       this.tiles = new Map(); // "x/y" -> Float32Array(256*256)
       this.pending = new Map(); // "x/y" -> Promise
-      this.failed = new Map(); // "x/y" -> horário da falha (tile está "zerado" provisoriamente)
+      this.failed = new Map(); // "x/y" -> horário da falha (tile fica "sem dado" provisoriamente)
       this.retryMs = opts.retryMs ?? 15000;
       this.onError = opts.onError || null;
     }
 
-    /** Tile utilizável: carregado e, se for um "zero" de falha, ainda dentro do intervalo de nova tentativa. */
+    /** Tile utilizável: carregado e, se for um tile de falha (NaN), ainda dentro do intervalo de nova tentativa. */
     _fresh(key) {
       if (!this.tiles.has(key)) return false;
       const t = this.failed.get(key);
@@ -100,9 +100,10 @@
           this._store(key, arr);
         })
         .catch((err) => {
-          // Tile com erro vira "zero" provisório pra não travar a ferramenta;
-          // depois de retryMs ele volta a ser baixado. Avisa quem usa.
-          if (!this.tiles.has(key)) this._store(key, new Float32Array(256 * 256));
+          // Tile com erro vira "sem dado" (NaN) provisório: o perfil mostra
+          // "terreno indisponível" em vez de tratar o trecho como 0 m e dar
+          // veredito de visada falso. Depois de retryMs ele volta a ser baixado.
+          if (!this.tiles.has(key)) this._store(key, new Float32Array(256 * 256).fill(NaN));
           this.failed.set(key, Date.now());
           this.onError && this.onError(key, err);
         })
@@ -728,6 +729,7 @@
     _update() {
       const path = this._pathForProfile();
       if (path.length < 2 || this._length(path) < 1) {
+        if (this._terrainMissing) { this._terrainMissing = false; this._reportLoading(); }
         this.profile = null; this.selection = null; this.chart.setData(null); this._drawSelection(); this._renderStats(); return;
       }
       const pos = samplePositions(path);
@@ -743,7 +745,18 @@
         return; // mantém o gráfico anterior na tela enquanto carrega
       }
       const p = fillElevation(pos, this.terrain);
-      if (!p) return;
+      if (!p) {
+        // Algum tile do caminho falhou: não desenha perfil com buraco nem visada falsa.
+        this.profile = null; this.link = null; this.selection = null;
+        this.chart.setData(null); this._showHover(null); this._drawSelection(); this._renderStats();
+        this._terrainMissing = true;
+        this.ui.onState && this.ui.onState({ loading: false, terrainMissing: true });
+        clearTimeout(this._retryTimer);
+        this._retryTimer = setTimeout(() => this.schedule(), this.terrain.retryMs + 100);
+        return;
+      }
+      // Saiu do estado "terreno indisponível": limpa o aviso.
+      if (this._terrainMissing) { this._terrainMissing = false; this._reportLoading(); }
       this.profile = p;
       const o = this.linkOpts;
       this.link = o.enabled ? computeLink(p, o) : null;

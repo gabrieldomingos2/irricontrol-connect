@@ -391,6 +391,7 @@
         "empty_chart": "Desenhe um caminho no mapa para ver o perfil de elevação",
         "loading_terrain": "carregando terreno ({tiles} tiles)…",
         "tile_error": "Não foi possível baixar parte do terreno (veja o console).",
+        "terrain_missing": "Terreno indisponível em parte do caminho; tentando de novo…",
         "unavailable": "Perfil de elevação indisponível (mapa não carregado).",
         "start_hint": "Perfil de elevação: clique no mapa para traçar o caminho.",
         "button_title": "Perfil de elevação (régua)"

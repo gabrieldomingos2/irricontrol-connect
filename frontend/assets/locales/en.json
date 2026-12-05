@@ -392,6 +392,7 @@
     "empty_chart": "Draw a path on the map to see the elevation profile",
     "loading_terrain": "loading terrain ({tiles} tiles)…",
     "tile_error": "Could not download part of the terrain (see the console).",
+    "terrain_missing": "Terrain unavailable on part of the path; retrying…",
     "unavailable": "Elevation profile unavailable (map not loaded).",
     "start_hint": "Elevation profile: click on the map to draw the path.",
     "button_title": "Elevation profile (ruler)"

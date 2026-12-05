@@ -390,6 +390,7 @@
     "empty_chart": "Dibuje un camino en el mapa para ver el perfil de elevación",
     "loading_terrain": "cargando terreno ({tiles} tiles)…",
     "tile_error": "No se pudo descargar parte del terreno (vea la consola).",
+    "terrain_missing": "Terreno no disponible en parte del recorrido; reintentando…",
     "unavailable": "Perfil de elevación no disponible (mapa no cargado).",
     "start_hint": "Perfil de elevación: haga clic en el mapa para trazar el camino.",
     "button_title": "Perfil de elevación (regla)"

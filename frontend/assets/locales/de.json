@@ -390,6 +390,7 @@
     "empty_chart": "Zeichnen Sie einen Pfad auf der Karte, um das Höhenprofil zu sehen",
     "loading_terrain": "Gelände wird geladen ({tiles} Kacheln)…",
     "tile_error": "Ein Teil des Geländes konnte nicht geladen werden (siehe Konsole).",
+    "terrain_missing": "Gelände auf einem Teil der Strecke nicht verfügbar; neuer Versuch…",
     "unavailable": "Höhenprofil nicht verfügbar (Karte nicht geladen).",
     "start_hint": "Höhenprofil: Klicken Sie auf die Karte, um den Pfad zu zeichnen.",
     "button_title": "Höhenprofil (Lineal)"

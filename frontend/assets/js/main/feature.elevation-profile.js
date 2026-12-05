@@ -115,6 +115,10 @@ function ensureElevationProfileTool() {
         const el = document.getElementById("ep-loading");
         el && (el.textContent = s.loading ? t("elevation_profile.loading_terrain", { tiles: s.tiles }) : "");
       }
+      if (s.terrainMissing) {
+        const el = document.getElementById("ep-loading");
+        el && (el.textContent = t("elevation_profile.terrain_missing"));
+      }
     },
   }, {
     terrainOptions: {
