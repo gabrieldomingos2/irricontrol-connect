@@ -20,6 +20,8 @@ class AppSettings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        # Erro de validação não imprime os valores (senhas/chaves) no log.
+        hide_input_in_errors=True,
     )
 
     # --- Configurações Gerais ---
@@ -35,6 +37,10 @@ class AppSettings(BaseSettings):
     # which refuses to boot in production if any of them is left unchanged.
     AUTH_ADMIN_USER: str = "admin"
     AUTH_ADMIN_PASSWORD: str = "123"
+
+    # Liberação EXPLÍCITA para manter uma senha simples do admin em produção.
+    # O segredo JWT continua obrigatório (é ele que impede forjar tokens).
+    AUTH_ALLOW_WEAK_ADMIN_PASSWORD: bool = False
 
     # JWT secret — override in production via .env.
     AUTH_JWT_SECRET: str = "dev-secret-change-me"
@@ -235,7 +241,7 @@ class AppSettings(BaseSettings):
             return self
 
         weak: list[str] = []
-        if self.AUTH_ADMIN_PASSWORD == "123":
+        if self.AUTH_ADMIN_PASSWORD == "123" and not self.AUTH_ALLOW_WEAK_ADMIN_PASSWORD:
             weak.append("AUTH_ADMIN_PASSWORD")
         if self.AUTH_JWT_SECRET == "dev-secret-change-me":
             weak.append("AUTH_JWT_SECRET")
