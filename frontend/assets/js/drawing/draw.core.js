@@ -216,8 +216,7 @@ function currentOverlayOpacity() {
 function drawImageOverlay(imagePath, bounds, opacity = currentOverlayOpacity()) {
   if (!map || !imagePath || !bounds) return null;
 
-  const isLocal = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-  const backend = window.BACKEND_URL ?? (isLocal ? "http://localhost:8000" : "https://irricontrol-connect.onrender.com");
+  const backend = window.BACKEND_URL; // definido em config.js (fonte única)
   const fullUrl = /^https?:/.test(imagePath) ? imagePath : `${backend}${imagePath}`;
 
   const south = Math.min(bounds[0], bounds[2]);

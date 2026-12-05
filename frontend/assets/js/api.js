@@ -1,5 +1,4 @@
-const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-const BACKEND_URL = window.BACKEND_URL || (isLocal ? "http://localhost:8000" : "https://irricontrol-connect.onrender.com");
+const BACKEND_URL = window.BACKEND_URL; // definido em config.js (fonte única)
 const API_PREFIX = window.API_PREFIX || "/api/v1";
 
 const safeT = (...args) => typeof window.t == "function" ? window.t(...args) : args[0];

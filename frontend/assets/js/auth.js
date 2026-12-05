@@ -151,8 +151,7 @@
   }
 
   function getBackendConfig() {
-    const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-    const backend = window.BACKEND_URL || (isLocal ? "http://localhost:8000" : "https://irricontrol-connect.onrender.com");
+    const backend = window.BACKEND_URL; // definido em config.js (fonte única)
     const prefix = window.API_PREFIX || "/api/v1";
     return {
       backend: String(backend).replace(/\/+$/, ""),
