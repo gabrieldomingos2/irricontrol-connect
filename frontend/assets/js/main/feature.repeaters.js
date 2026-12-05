@@ -90,6 +90,7 @@ function _mountMainStudy(candidate, imagemUrl, bounds) {
   }).addTo(map);
 
   AppState.marcadoresLegenda.push(labelMarker);
+  typeof updateLegendsVisibility == "function" && updateLegendsVisibility(); // respeita legendas desligadas
   AppState.antenaGlobal.label = labelMarker;
   addAntenaAoPainel(AppState.antenaGlobal);
 }
@@ -434,6 +435,7 @@ async function handleConfirmRepetidoraClick() {
     }).addTo(map);
 
     AppState.marcadoresLegenda.push(labelMarker);
+    typeof updateLegendsVisibility == "function" && updateLegendsVisibility(); // respeita legendas desligadas
     repeater.label = labelMarker;
 
     const tooltipHtml = `<div style="text-align: center;">${alturaAntena !== null ? `<span>${t("ui.labels.antenna_height_tooltip", { height: alturaAntena })}</span>` : ""}<span>${t("ui.labels.receiver_height_tooltip", { height: alturaReceiver })}</span></div>`;
@@ -470,7 +472,7 @@ async function handleConfirmRepetidoraClick() {
     };
 
     const result = await simulateManual(requestPayload);
-    repeater.overlay = drawImageOverlay(result.imagem_salva, result.bounds, 1);
+    repeater.overlay = drawImageOverlay(result.imagem_salva, result.bounds);
     repeater.imagem_filename = result.imagem_filename.split("/").pop();
     addRepetidoraNoPainel(repeater);
     await reavaliarPivosViaAPI();
@@ -747,7 +749,7 @@ function _mountRestoredRepeater(cob, rxDefault) {
   const repeater = {
     id: nextId,
     marker,
-    overlay: drawImageOverlay(cob.imagem_salva, cob.bounds, 1),
+    overlay: drawImageOverlay(cob.imagem_salva, cob.bounds),
     label: null,
     altura,
     altura_receiver: Number.isFinite(cob.altura_receiver) ? cob.altura_receiver : rxDefault,
@@ -776,6 +778,7 @@ function _mountRestoredRepeater(cob, rxDefault) {
     labelType: "repetidora"
   }).addTo(map);
   AppState.marcadoresLegenda.push(labelMarker);
+  typeof updateLegendsVisibility == "function" && updateLegendsVisibility(); // respeita legendas desligadas
   repeater.label = labelMarker;
 
   const tooltipHtml = `<div style="text-align: center;">${altura !== null ? `<span>${t("ui.labels.antenna_height_tooltip", { height: altura })}</span>` : ""}<span>${t("ui.labels.receiver_height_tooltip", { height: repeater.altura_receiver })}</span></div>`;

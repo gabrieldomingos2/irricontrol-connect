@@ -298,6 +298,9 @@ function updateAntenaOrRepeaterLabel(entity) {
     iconSize: [labelWidth, 20],
     iconAnchor: [labelWidth / 2, 45]
   }));
+  // setIcon recria o elemento e perde o display:none: sem isso, renomear
+  // fazia o rótulo reaparecer com as legendas de antena desligadas.
+  updateLegendsVisibility();
 }
 
 function drawBombas(bombas) {

@@ -206,7 +206,14 @@ function getFormattedAntennaOrRepeaterName(entity) {
   return baseName;
 }
 
-function drawImageOverlay(imagePath, bounds, opacity = 1) {
+// Sem opacidade explícita, segue o slider de opacidade (antes nascia sempre
+// em 1 e só se ajustava quando o usuário mexia no slider de novo).
+function currentOverlayOpacity() {
+  const value = parseFloat(document.getElementById("range-opacidade")?.value);
+  return Number.isFinite(value) ? value : 1;
+}
+
+function drawImageOverlay(imagePath, bounds, opacity = currentOverlayOpacity()) {
   if (!map || !imagePath || !bounds) return null;
 
   const isLocal = location.hostname === "localhost" || location.hostname === "127.0.0.1";
