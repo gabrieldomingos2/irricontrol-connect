@@ -52,6 +52,7 @@
       "powered_by": "Desarrollado por Irricontrol",
       "radius": "Radio",
       "dry_angle": "Ángulo seco",
+      "pdf_report_title": "Informe de Estudio de Señal",
       "report_date": "Fecha del Informe:",
       "report_generated_by": "Generado por:",
       "name": "Nombre",

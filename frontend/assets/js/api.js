@@ -269,7 +269,8 @@ async function exportPdfReport(payload, fileHandle) {
   try {
     const response = await apiRequest("/report/pdf_export", {
       method: "POST",
-      body: JSON.stringify(payload),
+      // Fuso do PC do usuário, pra data/hora do relatório sair no horário local.
+      body: JSON.stringify({ ...payload, tz_offset_minutes: new Date().getTimezoneOffset() }),
       expects: "blob"
     });
     const filename = parseFilenameFromContentDisposition(response.headers.get("content-disposition"), "relatorio-irricontrol.pdf");
@@ -285,7 +286,8 @@ async function exportBundle(payload, fileHandle) {
   try {
     const response = await apiRequest("/report/export_bundle", {
       method: "POST",
-      body: JSON.stringify(payload),
+      // Fuso do PC do usuário, pra data/hora do relatório sair no horário local.
+      body: JSON.stringify({ ...payload, tz_offset_minutes: new Date().getTimezoneOffset() }),
       expects: "blob"
     });
     const filename = parseFilenameFromContentDisposition(response.headers.get("content-disposition"), "relatorio-irricontrol.zip");

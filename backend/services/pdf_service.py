@@ -8,7 +8,7 @@ import binascii
 import logging
 import re
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
 
@@ -25,10 +25,36 @@ logger = logging.getLogger("irricontrol")
 # ---------------------------------------------------------------------------
 # Colour palette
 # ---------------------------------------------------------------------------
-COLOR_PRIMARY = (34, 197, 94)
-COLOR_SECONDARY = (10, 15, 20)
-COLOR_TEXT_DARK = (50, 50, 50)
+# Cores da identidade Irricontrol Connect (mesmas do frontend).
+COLOR_PRIMARY = (34, 197, 94)        # verde Irricontrol  #22c55e
+COLOR_PRIMARY_DARK = (31, 169, 87)   # verde escuro       #1fa957 (texto sobre branco)
+COLOR_SECONDARY = (6, 11, 16)        # grafite do app     #060B10
+COLOR_TEXT_DARK = (45, 52, 48)
+COLOR_TEXT_MUTED = (95, 106, 100)    # #5F6A64
 COLOR_TEXT_LIGHT = (255, 255, 255)
+COLOR_ROW_ALT = (240, 253, 244)      # verde bem claro p/ linhas alternadas
+COLOR_BORDER = (214, 222, 217)
+COLOR_OK = (21, 128, 61)
+COLOR_FAIL = (220, 38, 38)
+
+# Fuso padrão quando o navegador não informar o dele.
+DEFAULT_TZ_OFFSET_MINUTES = 180  # America/Sao_Paulo (UTC-3), no formato do JS getTimezoneOffset()
+
+
+def client_now(tz_offset_minutes: Optional[int] = None) -> datetime:
+    """Data/hora local do PC do usuário.
+
+    ``tz_offset_minutes`` vem do ``new Date().getTimezoneOffset()`` do navegador
+    (ex.: 180 no Brasil, UTC-3). Sem ele, usa o horário de Brasília.
+    O servidor roda em UTC, por isso datetime.now() saía 3h adiantado.
+    """
+    try:
+        offset = int(tz_offset_minutes) if tz_offset_minutes is not None else DEFAULT_TZ_OFFSET_MINUTES
+    except (TypeError, ValueError):
+        offset = DEFAULT_TZ_OFFSET_MINUTES
+    if not -14 * 60 <= offset <= 14 * 60:
+        offset = DEFAULT_TZ_OFFSET_MINUTES
+    return datetime.now(timezone.utc) - timedelta(minutes=offset)
 
 
 # ---------------------------------------------------------------------------
@@ -53,17 +79,23 @@ class _ReportPDF(FPDF):
     footer_label: str = ""
 
     def footer(self) -> None:  # chamado pelo fpdf2 ao fechar cada página
-        self.set_y(-15)
-        self.set_font(self.footer_font_family, style="I", size=8)
-        self.set_text_color(150, 150, 150)
-        self.cell(0, 10, f"{self.footer_label} Irricontrol | {self.page_no()}/{{nb}}", align="C")
+        self.set_draw_color(*COLOR_PRIMARY)
+        self.set_line_width(0.6)
+        self.line(self.l_margin, self.h - 14, self.w - self.r_margin, self.h - 14)
+        self.set_y(-13)
+        self.set_font(self.footer_font_family, size=8)
+        self.set_text_color(*COLOR_TEXT_MUTED)
+        self.cell(0, 8, f"{self.footer_label}  |  Irricontrol Connect", align="L")
+        self.set_x(self.l_margin)
+        self.cell(0, 8, f"{self.page_no()}/{{nb}}", align="R")
 
 
 class PDFReportGenerator:
     """Generates a styled PDF report with robust error handling."""
 
-    def __init__(self, lang: str = "pt-br") -> None:
+    def __init__(self, lang: str = "pt-br", tz_offset_minutes: Optional[int] = None) -> None:
         self.t = i18n_service.get_translator(lang)
+        self.report_datetime = client_now(tz_offset_minutes)
         try:
             self.pdf = _ReportPDF(orientation="P", unit="mm", format="A4")
             self.font_family: str = "Helvetica"
@@ -121,57 +153,76 @@ class PDFReportGenerator:
 
     def add_header(self) -> None:
         logo_paths = [
+            settings.IMAGENS_DIR_PATH / "irricontrol-connect-logo.png",
             settings.IMAGENS_DIR_PATH / "logo-irricontrol.png",
             settings.IMAGENS_DIR_PATH / "IRRICONTROL.png",
         ]
         logo_path = next((p for p in logo_paths if p.is_file()), None)
 
+        header_h = 28
         self.pdf.set_fill_color(*COLOR_SECONDARY)
-        self.pdf.rect(0, 0, self.pdf.w, 30, "F")
+        self.pdf.rect(0, 0, self.pdf.w, header_h, "F")
+        # Faixa verde da marca embaixo do cabeçalho.
+        self.pdf.set_fill_color(*COLOR_PRIMARY)
+        self.pdf.rect(0, header_h, self.pdf.w, 1.5, "F")
 
         if logo_path:
             try:
-                self.pdf.image(str(logo_path), x=8, y=-8, w=42)
+                self.pdf.image(str(logo_path), x=10, y=7, w=78)
             except Exception as e:
                 logger.warning("Failed to insert logo into PDF '%s': %s", logo_path, e)
+        else:
+            self._font(style="B", size=16)
+            self.pdf.set_text_color(*COLOR_PRIMARY)
+            self.pdf.set_xy(10, 7)
+            self.pdf.cell(80, 10, "IRRICONTROL CONNECT", align="L")
 
-        self._font(style="B", size=16)
+        self._font(size=10)
+        self.pdf.set_text_color(200, 205, 202)
+        self.pdf.set_xy(10, 18)
+        self.pdf.cell(0, 6, self.t("ui.labels.pdf_report_title"), align="L")
+
+        report_date = self.report_datetime.strftime("%d/%m/%Y %H:%M")
+        right_x = self.pdf.w - 70
+        self._font(size=8)
+        self.pdf.set_text_color(160, 168, 164)
+        self.pdf.set_xy(right_x, 9)
+        self.pdf.cell(60, 5, self.t("ui.labels.report_date").rstrip(" :"), align="R")
+        self._font(style="B", size=11)
         self.pdf.set_text_color(*COLOR_TEXT_LIGHT)
-        self.pdf.set_xy(55, 8)
-        self.pdf.cell(0, 8, self.t("ui.titles.main"), align="L")
+        self.pdf.set_xy(right_x, 14)
+        self.pdf.cell(60, 6, report_date, align="R")
 
-        self._font(size=8)
-        self.pdf.set_text_color(200, 200, 200)
-        self.pdf.set_xy(55, 16)
-        self.pdf.cell(0, 6, settings.APP_NAME, align="L")
-
-        report_date = datetime.now().strftime("%d/%m/%Y %H:%M")
-        self._font(size=8)
-        self.pdf.set_text_color(200, 200, 200)
-        self.pdf.set_xy(self.pdf.w - 60, 8)
-        self.pdf.cell(50, 8, f"{self.t('ui.labels.report_date')} {report_date}", align="R")
-
-        self.pdf.ln(25)
+        self.pdf.set_y(header_h + 6)
         self.pdf.set_text_color(*COLOR_TEXT_DARK)
 
     def add_section_title(self, title: str) -> None:
-        self._font(style="B", size=12)
-        self.pdf.set_text_color(*COLOR_PRIMARY)
+        title = str(title).rstrip().rstrip(":")
         self.pdf.ln(4)
+        # Barrinha verde à esquerda do título.
+        y = self.pdf.get_y()
+        self.pdf.set_fill_color(*COLOR_PRIMARY)
+        self.pdf.rect(self.pdf.l_margin, y + 1.5, 1.4, 5, "F")
+        self.pdf.set_x(self.pdf.l_margin + 3.5)
+        self._font(style="B", size=12)
+        self.pdf.set_text_color(*COLOR_SECONDARY)
         self.pdf.cell(0, 8, title, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         self.pdf.set_text_color(*COLOR_TEXT_DARK)
         self.pdf.ln(1)
 
     def add_text_line(self, label: str, value: Any) -> None:
-        self._font(style="B", size=10)
-        self.pdf.cell(40, 6, str(label), align="L")
         self._font(size=10)
+        self.pdf.set_text_color(*COLOR_TEXT_MUTED)
+        self.pdf.cell(40, 6, str(label), align="L")
+        self._font(style="B", size=10)
+        self.pdf.set_text_color(*COLOR_TEXT_DARK)
         self.pdf.cell(0, 6, str(value), align="L", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
     def _table_header(self, col_widths: List[float]) -> None:
         self._font(style="B", size=9)
-        self.pdf.set_fill_color(230, 230, 230)
-        self.pdf.set_text_color(*COLOR_TEXT_DARK)
+        self.pdf.set_fill_color(*COLOR_SECONDARY)
+        self.pdf.set_draw_color(*COLOR_SECONDARY)
+        self.pdf.set_text_color(*COLOR_TEXT_LIGHT)
         headers = [
             self.t("ui.labels.name"),
             self.t("ui.labels.coordinates"),
@@ -181,6 +232,7 @@ class PDFReportGenerator:
         for width, text in zip(col_widths, headers):
             self.pdf.cell(width, 7, text, border=1, align="C", fill=True)
         self.pdf.ln(7)
+        self.pdf.set_draw_color(*COLOR_BORDER)
 
     def _format_row(
         self,
@@ -210,11 +262,11 @@ class PDFReportGenerator:
 
         if is_central_table or title_label == self.t("ui.labels.repeaters"):
             status_text = "*"
-            status_color = (0, 0, 0)
+            status_color = COLOR_TEXT_MUTED
         else:
             fora = bool(item.get("fora", True))
             status_text = self.t("tooltips.out_of_signal") if fora else self.t("tooltips.in_signal")
-            status_color = (255, 0, 0) if fora else (0, 128, 0)
+            status_color = COLOR_FAIL if fora else COLOR_OK
 
         altura_para_exibir = item.get("altura")
         if altura_para_exibir is None:
@@ -242,7 +294,7 @@ class PDFReportGenerator:
         col_widths = [total_w * 0.25, total_w * 0.40, total_w * 0.20, total_w * 0.15]
         self._table_header(col_widths)
         self._font(size=8)
-        self.pdf.set_fill_color(245, 245, 245)
+        self.pdf.set_fill_color(*COLOR_ROW_ALT)
         fill = False
         for item in data:
             name, coords, status_color, status_text, altura_str = self._format_row(
@@ -255,7 +307,9 @@ class PDFReportGenerator:
             self.pdf.cell(col_widths[0], 7, name, border=1, align="L", fill=fill)
             self.pdf.cell(col_widths[1], 7, coords, border=1, align="L", fill=fill)
             self.pdf.set_text_color(*status_color)
+            self._font(style="B", size=8)
             self.pdf.cell(col_widths[2], 7, status_text, border=1, align="C", fill=fill)
+            self._font(size=8)
             self.pdf.set_text_color(*COLOR_TEXT_DARK)
             self.pdf.cell(col_widths[3], 7, altura_str, border=1, align="C", fill=fill, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
             fill = not fill

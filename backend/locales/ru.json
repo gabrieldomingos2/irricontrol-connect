@@ -52,6 +52,7 @@
       "powered_by": "Разработано Irricontrol",
       "radius": "Радиус",
       "dry_angle": "Сухой угол",
+      "pdf_report_title": "Отчет об исследовании сигнала",
       "report_date": "Дата Отчета:",
       "report_generated_by": "Сгенерировано:",
       "name": "Имя",

@@ -52,6 +52,7 @@
       "powered_by": "Powered by Irricontrol",
       "radius": "Radius",
       "dry_angle": "Trockener Winkel",
+      "pdf_report_title": "Bericht zur Signalstudie",
       "report_date": "Berichtsdatum:",
       "report_generated_by": "Erstellt von:",
       "name": "Name",

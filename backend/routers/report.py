@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 import uuid
 import zipfile
-from datetime import datetime
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 
@@ -41,6 +40,8 @@ class PdfExportPayload(BaseModel):
     repetidoras_data: List[Dict[str, Any]]
     template_id: str
     map_image_base64: Optional[str] = None
+    # new Date().getTimezoneOffset() do navegador (ex.: 180 = UTC-3).
+    tz_offset_minutes: Optional[int] = None
 
 
 # ---------------------------------------------------------------------------
@@ -59,6 +60,8 @@ class BundleExportPayload(BaseModel):
     repetidoras_data: List[Dict[str, Any]]
     repetidoras_data_kmz: List[Dict[str, Any]]
     map_image_base64: Optional[str] = None
+    # new Date().getTimezoneOffset() do navegador (ex.: 180 = UTC-3).
+    tz_offset_minutes: Optional[int] = None
 
 
 # ---------------------------------------------------------------------------
@@ -83,7 +86,9 @@ async def export_pdf_report_endpoint(
             payload.language,
         )
 
-        pdf_generator = pdf_service.PDFReportGenerator(lang=payload.language)
+        pdf_generator = pdf_service.PDFReportGenerator(
+            lang=payload.language, tz_offset_minutes=payload.tz_offset_minutes
+        )
 
         pdf_path = await run_in_threadpool(
             pdf_generator.generate_report,
@@ -96,7 +101,7 @@ async def export_pdf_report_endpoint(
         )
 
         pdf_path = Path(pdf_path)
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = pdf_service.client_now(payload.tz_offset_minutes).strftime("%Y%m%d_%H%M%S")
         t = i18n_service.get_translator(payload.language)
         filename_prefix = t("kml.filename_prefix") or "estudo"
         nome_pdf_final = f"{filename_prefix}_report_{timestamp}.pdf"
@@ -162,7 +167,9 @@ async def export_bundle_endpoint(
             payload.language,
         )
 
-        pdf_generator = pdf_service.PDFReportGenerator(lang=payload.language)
+        pdf_generator = pdf_service.PDFReportGenerator(
+            lang=payload.language, tz_offset_minutes=payload.tz_offset_minutes
+        )
 
         pdf_path = await run_in_threadpool(
             pdf_generator.generate_report,
@@ -193,7 +200,7 @@ async def export_bundle_endpoint(
             pdf_path.unlink(missing_ok=True)  # não deixa o PDF órfão se o KMZ falhar
             raise
 
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = pdf_service.client_now(payload.tz_offset_minutes).strftime("%Y%m%d_%H%M%S")
         t = i18n_service.get_translator(payload.language)
         filename_prefix = t("kml.filename_prefix") or "estudo"
         pdf_filename = f"{filename_prefix}_report_{timestamp}.pdf"
