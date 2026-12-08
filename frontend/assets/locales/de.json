@@ -1,5 +1,11 @@
 {
   "ui": {
+    "footer": {
+      "copyright": "Copyright © 2026 Irricontrol One - Alle Rechte vorbehalten. 26.941.490/0002-03",
+      "site_irricontrol_one": "Website Irricontrol One",
+      "site_irricontrol": "Website Irricontrol",
+      "site_bauer": "Website Bauer"
+    },
   "themes": {
       "system": "System (automatisch)",
       "dark": "Dunkel",
@@ -39,6 +45,7 @@
       "remove_repeater": "Repeater entfernen",
       "toggle_password": "Passwort anzeigen/ausblenden",
       "login_region": "Irricontrol-Anmeldung",
+      "login_welcome": "Anmelden",
       "overlay_opacity": "Overlay-Deckkraft",
       "map_region": "Karte",
       "toggle_panel": "Panel ein-/ausklappen",
@@ -52,7 +59,7 @@
       "tools": "Analyse",
       "legends_group": "Ebenen",
       "draw_group": "Zeichnen",
-      "username": "Benutzername",
+      "username": "Benutzername oder E-Mail",
       "password": "Passwort",
       "template": "Vorlage",
       "choose_kmz": "KMZ/KML-Datei importieren",
@@ -99,6 +106,14 @@
       "editor_group": "Bearbeiten",
       "tower_height_m": "Turmhöhe (m):",
       "login_legal": "Sie greifen auf eine experimentelle Irricontrol-Umgebung zu. Diese Plattform ist ausschließlich für interne Tests, Simulationen und Validierungen bestimmt.",
+      "login_subtitle": "Melden Sie sich bei Irricontrol Connect an, um Signal- und Funkabdeckungsstudien durchzuführen.",
+      "username_placeholder": "Benutzername oder email@beispiel.de",
+      "password_placeholder": "Passwort eingeben",
+      "forgot_password": "Passwort vergessen?",
+      "terms_prefix": "Mit der Nutzung der Irricontrol-Plattform akzeptieren Sie die",
+      "terms_link": "Allgemeinen Geschäftsbedingungen",
+      "terms_and": "und die",
+      "privacy_link": "Datenschutzerklärung",
       "secure_access": "Sicherer Zugang",
       "template_info": "Vorlage:"
     },

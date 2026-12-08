@@ -1,5 +1,5 @@
 /* ============================================================
-    🌐 IDIOMA: seletor da tela de login (.login-langs) + grupo de
+    🌐 IDIOMA: seletor da tela de login (#login-lang) + grupo de
     bandeiras na topbar do app (#topbar-group-lang), visível no
     desktop depois de logado. No mobile ele é escondido em
     mobile.css (topbar mobile não tem espaço para o grupo).

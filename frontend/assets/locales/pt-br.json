@@ -1,5 +1,11 @@
 {
     "ui": {
+      "footer": {
+        "copyright": "Copyright © 2026 Irricontrol One - Todos os Direitos Reservados. 26.941.490/0002-03",
+        "site_irricontrol_one": "Site Irricontrol One",
+        "site_irricontrol": "Site Irricontrol",
+        "site_bauer": "Site Bauer"
+      },
     "themes": {
         "system": "Sistema (automático)",
         "dark": "Escuro",
@@ -39,6 +45,7 @@
         "remove_repeater": "Remover Repetidora",
         "toggle_password": "Mostrar/ocultar senha",
         "login_region": "Login Irricontrol",
+        "login_welcome": "Login",
         "overlay_opacity": "Opacidade do overlay",
         "map_region": "Mapa",
         "toggle_panel": "Recolher/expandir painel",
@@ -52,7 +59,7 @@
         "tools": "Análise",
         "legends_group": "Camadas",
         "draw_group": "Desenhar",
-        "username": "Usuário",
+        "username": "Usuário ou e-mail",
         "password": "Senha",
         "template": "Template",
         "choose_kmz": "Importar Arquivo KMZ/KML",
@@ -99,6 +106,14 @@
         "editor_group": "Editar",
         "tower_height_m": "Altura da Torre (m):",
         "login_legal": "Você está acessando um ambiente experimental da Irricontrol. Esta plataforma é destinada exclusivamente a testes, simulações e validações internas.",
+        "login_subtitle": "Acesse o Irricontrol Connect para fazer estudos de sinal e cobertura de rádio.",
+        "username_placeholder": "usuário ou email@exemplo.com",
+        "password_placeholder": "Digite sua senha",
+        "forgot_password": "Esqueceu sua senha?",
+        "terms_prefix": "Ao usar a plataforma Irricontrol, você declara que leu e aceitou os",
+        "terms_link": "Termos e Condições",
+        "terms_and": "e a",
+        "privacy_link": "Política de Privacidade",
         "secure_access": "Acesso Seguro",
         "template_info": "Template:"
     },
@@ -199,7 +214,7 @@
         "template_locked": "Template Brazil V6 100dBm bloqueado novamente."
     },
     "errors": {
-        "session_expired": "Sessao expirada. Faca login novamente.",
+        "session_expired": "Sessão expirada. Faça login novamente.",
         "auth_generic": "Erro ao autenticar.",
         "login_fill_fields": "Preencha usuário e senha.",
         "invalid_password_status": "Erro {status}: senha inválida.",

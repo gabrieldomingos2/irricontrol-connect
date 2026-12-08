@@ -1,5 +1,11 @@
 {
   "ui": {
+    "footer": {
+      "copyright": "Copyright © 2026 Irricontrol One - All rights reserved. 26.941.490/0002-03",
+      "site_irricontrol_one": "Irricontrol One website",
+      "site_irricontrol": "Irricontrol website",
+      "site_bauer": "Bauer website"
+    },
   "themes": {
       "system": "System (automatic)",
       "dark": "Dark",
@@ -39,6 +45,7 @@
       "remove_repeater": "Remove Repeater",
       "toggle_password": "Show/hide password",
       "login_region": "Irricontrol Login",
+      "login_welcome": "Login",
       "overlay_opacity": "Overlay opacity",
       "map_region": "Map",
       "toggle_panel": "Collapse/expand panel",
@@ -53,7 +60,7 @@
       "tools": "Analysis",
       "legends_group": "Layers",
       "draw_group": "Draw",
-      "username": "Username",
+      "username": "Username or email",
       "password": "Password",
       "template": "Template",
       "choose_kmz": "Import KMZ/KML File",
@@ -100,6 +107,14 @@
       "editor_group": "Edit",
       "tower_height_m": "Tower Height (m):",
       "login_legal": "You are accessing an experimental Irricontrol environment. This platform is intended exclusively for internal testing, simulations, and validation.",
+      "login_subtitle": "Sign in to Irricontrol Connect to run signal and radio coverage studies.",
+      "username_placeholder": "username or email@example.com",
+      "password_placeholder": "Enter your password",
+      "forgot_password": "Forgot your password?",
+      "terms_prefix": "By using the Irricontrol platform, you confirm that you have read and accepted the",
+      "terms_link": "Terms and Conditions",
+      "terms_and": "and the",
+      "privacy_link": "Privacy Policy",
       "secure_access": "Secure Access",
       "template_info": "Template:"
     },

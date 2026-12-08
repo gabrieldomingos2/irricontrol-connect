@@ -25,7 +25,7 @@
   <meta name="apple-mobile-web-app-title" content="Irricontrol" />
 
   <!-- Config frontend -> backend (local vs prod) -->
-  <script src="assets/js/config.js?v=2"></script>
+  <script src="assets/js/config.js?v=3"></script>
   <!-- Temas: roda antes do CSS pintar (sem piscar) -->
   <script src="assets/js/theme.js?v=3"></script>
 
@@ -54,98 +54,94 @@
       CSS DA APLICAÇÃO
       =========================== -->
   <link rel="stylesheet" href="assets/css/style.css?v=45" />
-  <link rel="stylesheet" href="assets/css/login.css?v=2" />
+  <link rel="stylesheet" href="assets/css/login.css?v=21" />
   <!-- Layout mobile/tablet (modo visualização) - só atua em telas <=768px -->
-  <link rel="stylesheet" href="assets/css/mobile.css?v=48" />
+  <link rel="stylesheet" href="assets/css/mobile.css?v=52" />
   <!-- Temas além do escuro padrão: paletas + seletor (assets/js/theme.js) -->
   <link rel="stylesheet" href="assets/css/themes.css?v=2" />
 </head>
 
 <body class="bg-[#060B10] text-white h-screen w-screen overflow-hidden">
 
-  <!-- LOGIN OVERLAY (fica por cima do app) -->
+  <!-- LOGIN OVERLAY (fica por cima do app) — página branca, login centralizado -->
   <div id="login-overlay" class="login-overlay hidden" aria-hidden="true">
-    <!-- background layers (isolado do app) -->
-    <div class="login-bg" aria-hidden="true">
-      <div class="bg__grid"></div>
-      <div class="bg__scan"></div>
-      <div class="bg__glow"></div>
-      <canvas id="particles" class="bg__particles" aria-hidden="true"></canvas>
-    </div>
+    <!-- Fundo animado (anel de partículas que segue o mouse) — desenhado pelo auth.js -->
+    <canvas id="particles" class="login-particles" aria-hidden="true"></canvas>
 
     <main class="shell">
+      <!-- Logo fora do card (igual ao Irricontrol One) -->
+      <header class="brand">
+        <img
+          class="brand__logo"
+          src="assets/images/irricontrol_connect_logo_topbar.png?v=2"
+          alt="Irricontrol Connect"
+          width="326"
+          height="40"
+          decoding="async"
+        />
+      </header>
+
       <section class="card" role="region" aria-label="Login Irricontrol" data-i18n="ui.titles.login_region" data-i18n-attr="aria-label">
-        <header class="brand">
-          <div class="brand__mark">
-            <img
-              src="assets/images/logo-irricontrol.png"
-              alt="Irricontrol"
-              loading="lazy"
-              decoding="async"
-            />
+        <!-- Cabeçalho do card: título à esquerda, idioma à direita -->
+        <div class="card-head">
+          <h1 class="login-title" data-i18n="ui.titles.login_welcome">Login</h1>
+          <div id="login-lang" class="login-lang">
+            <button
+              id="login-lang-toggle"
+              class="login-lang__toggle"
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="login-lang-menu"
+              data-i18n="ui.labels.language"
+              data-i18n-attr="title"
+            >
+              <img id="login-lang-flag" class="login-lang__flag" src="assets/images/br.svg" alt="" aria-hidden="true" />
+              <span id="login-lang-name">Português</span>
+              <svg class="login-lang__caret" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
+            </button>
+            <div id="login-lang-menu" class="login-lang__menu" role="menu" hidden>
+              <button type="button" class="login-lang__option" role="menuitemradio" aria-checked="false" data-lang="pt-br">
+                <img src="assets/images/br.svg" alt="" aria-hidden="true" />
+                <span>Português</span>
+                <svg class="login-lang__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+              </button>
+              <button type="button" class="login-lang__option" role="menuitemradio" aria-checked="false" data-lang="es">
+                <img src="assets/images/es.svg" alt="" aria-hidden="true" />
+                <span>Español</span>
+                <svg class="login-lang__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+              </button>
+              <button type="button" class="login-lang__option" role="menuitemradio" aria-checked="false" data-lang="de">
+                <img src="assets/images/de.svg" alt="" aria-hidden="true" />
+                <span>Deutsch</span>
+                <svg class="login-lang__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+              </button>
+              <button type="button" class="login-lang__option" role="menuitemradio" aria-checked="false" data-lang="en">
+                <img src="assets/images/uk.svg" alt="" aria-hidden="true" />
+                <span>English</span>
+                <svg class="login-lang__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+              </button>
+              <button type="button" class="login-lang__option" role="menuitemradio" aria-checked="false" data-lang="ru">
+                <img src="assets/images/ru.svg" alt="" aria-hidden="true" />
+                <span>Русский</span>
+                <svg class="login-lang__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+              </button>
+            </div>
           </div>
-        </header>
-
-        <div class="login-langs" aria-label="Idioma" data-i18n="ui.labels.language" data-i18n-attr="aria-label">
-          <button
-            data-lang="pt-br"
-            class="lang-btn"
-            type="button"
-            data-i18n="ui.languages.pt_br"
-            data-i18n-attr="title,aria-label"
-          >
-            <img src="assets/images/br.svg" alt="" aria-hidden="true" />
-          </button>
-          <button
-            data-lang="es"
-            class="lang-btn"
-            type="button"
-            data-i18n="ui.languages.es"
-            data-i18n-attr="title,aria-label"
-          >
-            <img src="assets/images/es.svg" alt="" aria-hidden="true" />
-          </button>
-          <button
-            data-lang="de"
-            class="lang-btn"
-            type="button"
-            data-i18n="ui.languages.de"
-            data-i18n-attr="title,aria-label"
-          >
-            <img src="assets/images/de.svg" alt="" aria-hidden="true" />
-          </button>
-          <button
-            data-lang="en"
-            class="lang-btn"
-            type="button"
-            data-i18n="ui.languages.en"
-            data-i18n-attr="title,aria-label"
-          >
-            <img src="assets/images/uk.svg" alt="" aria-hidden="true" />
-          </button>
-          <button
-            data-lang="ru"
-            class="lang-btn"
-            type="button"
-            data-i18n="ui.languages.ru"
-            data-i18n-attr="title,aria-label"
-          >
-            <img src="assets/images/ru.svg" alt="" aria-hidden="true" />
-          </button>
         </div>
-
-        <div class="divider"></div>
 
         <form id="login-form" class="form" autocomplete="on" novalidate>
           <label class="field">
-            <span class="field__label" data-i18n="ui.labels.username">Usuário</span>
+            <span class="field__label" data-i18n="ui.labels.username">Usuário ou e-mail</span>
             <span class="field__wrap">
               <input
                 id="email"
                 name="email"
                 type="email"
                 inputmode="email"
-                placeholder=""
+                placeholder="usuário ou email@exemplo.com"
+                data-i18n="ui.labels.username_placeholder"
+                data-i18n-attr="placeholder"
                 autocomplete="username"
                 required
               />
@@ -163,11 +159,16 @@
                 id="password"
                 name="password"
                 type="password"
-                placeholder=""
+                placeholder="Digite sua senha"
+                data-i18n="ui.labels.password_placeholder"
+                data-i18n-attr="placeholder"
                 autocomplete="current-password"
                 minlength="4"
                 required
               />
+              <span class="field__icon" aria-hidden="true">
+                <img src="assets/images/lock.svg" alt="" class="icon-lock" />
+              </span>
               <button
                 id="togglePass"
                 class="iconBtn"
@@ -197,19 +198,40 @@
 
           <button id="submitBtn" class="btn" type="submit">
             <span class="btn__text" data-i18n="ui.buttons.login">Entrar</span>
-            <span class="btn__shine" aria-hidden="true"></span>
           </button>
 
-          <p class="legal" data-i18n="ui.labels.login_legal">
-            Você está acessando um ambiente experimental da Irricontrol.
-            Esta plataforma é destinada exclusivamente a testes, simulações e validações internas.
+          <!-- Só aparece se window.PASSWORD_RECOVERY_URL estiver preenchido (assets/js/config.js) -->
+          <p id="login-forgot" class="login-forgot" hidden>
+            <a id="login-forgot-link" href="#" data-i18n="ui.labels.forgot_password">Esqueceu sua senha?</a>
           </p>
-        </form>
-      </section>
 
+        </form>
+
+        <div class="login-divider" role="separator"></div>
+
+        <p class="login-terms">
+          <span data-i18n="ui.labels.terms_prefix">Ao usar a plataforma Irricontrol, você declara que leu e aceitou os</span>
+          <span data-i18n="ui.labels.terms_link">Termos e Condições</span>
+          <span data-i18n="ui.labels.terms_and">e a</span>
+          <span data-i18n="ui.labels.privacy_link">Política de Privacidade</span>.
+        </p>
+      </section>
       <p id="login-version" class="login-version"></p>
     </main>
-  </div>  <div id="ui-wrapper">
+
+    <footer class="login-footer">
+      <p class="login-footer__copy">
+        <span data-i18n="ui.footer.copyright">Copyright © 2026 Irricontrol One - Todos os Direitos Reservados. 26.941.490/0002-03</span>
+      </p>
+      <nav class="login-footer__links" aria-label="Links">
+        <a href="https://irricontrolone.com/" target="_blank" rel="noopener noreferrer" data-i18n="ui.footer.site_irricontrol_one">Site Irricontrol One</a>
+        <a href="https://irricontrol.com.br/" target="_blank" rel="noopener noreferrer" data-i18n="ui.footer.site_irricontrol">Site Irricontrol</a>
+        <a href="https://www.bauer-at.com/en/" target="_blank" rel="noopener noreferrer" data-i18n="ui.footer.site_bauer">Site Bauer</a>
+      </nav>
+    </footer>
+  </div>
+
+  <div id="ui-wrapper">
   <!-- =========================================
       TOPBAR
       ========================================= -->
@@ -734,7 +756,7 @@
   </div>
 
     <!-- Login controller (overlay + auth) - precisa vir ANTES do api.js -->
-  <script src="assets/js/auth.js?v=3"></script>
+  <script src="assets/js/auth.js?v=20"></script>
 <!-- =========================================
       SCRIPTS (ORDEM IMPORTA)
       ========================================= -->

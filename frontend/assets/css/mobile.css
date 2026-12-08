@@ -307,7 +307,7 @@
 
   /* #topbar-group-lang: no desktop aparece na topbar do app (ver
      style.css); no mobile não há espaço na topbar, então some aqui
-     e o idioma continua trocável pela tela de login (.login-langs). */
+     e o idioma continua trocável pela tela de login (#login-lang). */
   #topbar-group-lang {
     display: none !important;
   }
@@ -622,21 +622,15 @@
   }
 
   /* -----------------------------------------------------------
-      TELA DE LOGIN: bandeiras de idioma um pouco maiores (alvo de
-      toque melhor no mobile). As partículas de fundo já são
-      reduzidas via JS (assets/js/auth.js, PARTICLE_COUNT).
+      TELA DE LOGIN: seletor de idioma com alvo de toque maior no
+      mobile. As partículas de fundo foram removidas do login.
      ----------------------------------------------------------- */
-  .login-overlay .login-langs {
-    gap: 14px;
+  .login-overlay .login-lang__toggle {
+    height: 44px;
   }
 
-  .login-overlay .lang-btn {
-    padding: 6px;
-  }
-
-  .login-overlay .lang-btn img {
-    width: 36px !important;
-    height: 24px !important;
+  .login-overlay .login-lang__option {
+    padding: 12px;
   }
 }
 

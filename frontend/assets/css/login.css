@@ -1,5 +1,6 @@
 /* =========================================================
-   LOGIN OVERLAY (ISOLADO DO APP)
+   LOGIN OVERLAY (ISOLADO DO APP) — TEMA BRANCO
+   - Página branca, login centralizado
    - NÃO encosta no body/html do simulador
    - Tudo fica dentro de .login-overlay
 ========================================================= */
@@ -10,8 +11,8 @@
   inset: 0;
   z-index: 99999;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  overflow-y: auto;
 }
 
 /* Hidden control */
@@ -28,135 +29,232 @@
    VARIÁVEIS (escopadas no overlay)
 ========================================================= */
 .login-overlay{
-  --bg0:#060b10;
-  --bg1:#060b10;
+  --bg: #ffffff;
+  --text: #13241b;
+  --muted: #5d6e64;
+  --subtle: #8a9890;
 
-  --card: rgba(12,18,28,0.62);
-  --card2: rgba(12,18,28,0.38);
+  --border: #dbe3de;
+  --field-bg: #fafcfb;
 
-  --stroke: rgba(255,255,255,0.08);
+  --green: #1f9d55;
+  --green-hover: #1a8a4a;
+  --green-ring: rgba(31,157,85,0.14);
+  --btn-bg: #44b86a;        /* botão "Entrar" (mesmo verde do Irricontrol One) */
+  --btn-bg-hover: #3aa75e;
 
-  --text:#e6eefc;
-  --muted:#9fb0c6;
+  --danger-text: #b42318;
+  --danger-bg: #fef3f2;
+  --danger-border: #fecdca;
 
-  --green:#3cff6a;
-  --green2:#22c55e;
-  --cyan:#00d4ff;
-  --danger:#ff4d4d;
+  --warn-text: #8a5a00;
+  --warn-bg: #fff7e6;
+  --warn-border: #f5dca6;
 
-  --radius:18px;
-  --shadow:0 24px 80px rgba(0,0,0,0.62);
-  --blur: blur(14px);
+  --surface: #ffffff;
+  --surface-hover: #fafcfb;
+  --hover: #f3f7f4;
+  --text-2: #4a5a51;
+  --border-soft: #e2e8e4;
+  --border-strong: #c4cfc8;
+  --placeholder: #9aa8a0;
+  --footer-copy: #6b7c72;
+  --flag-ring: rgba(0,0,0,0.08);
+  --card-bg: rgba(255,255,255,0.92);
+  --card-border: #e6ece8;
+  --card-shadow: 0 1px 2px rgba(16,40,32,0.05), 0 24px 60px rgba(16,40,32,0.10);
+  --menu-shadow: 0 12px 32px rgba(16,40,32,0.12), 0 2px 6px rgba(16,40,32,0.06);
+  --icon-filter: brightness(0);
+  --logo-filter: invert(1) hue-rotate(180deg); /* logo tem letras claras (feito p/ fundo escuro): inverte só a luminosidade, o verde continua verde */
 
-  --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+  --radius: 10px;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 /* Base dentro do overlay */
-.login-overlay, 
+.login-overlay,
 .login-overlay *{
   box-sizing: border-box;
 }
 
 .login-overlay{
+  color-scheme: light; /* login é sempre claro, independente do tema do app */
   margin: 0;
   font-family: var(--font);
   color: var(--text);
-  overflow: hidden;
-
-  /* fundo base */
-  background: #060b10;
+  background: var(--bg);
 }
 
 /* =========================================================
-   BACKGROUND EFFECTS
+   FUNDO ANIMADO (canvas de partículas — ver auth.js)
 ========================================================= */
-.login-overlay .login-bg{
-  position: absolute;
+.login-overlay .login-particles{
+  position: fixed;
   inset: 0;
-  pointer-events: none; /* o canvas captura via window.mousemove */
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
 }
 
-.login-overlay .bg__particles{
-  pointer-events: none; /* mouse capturado pelo window listener */
+.login-overlay .shell,
+.login-overlay .login-footer{
+  position: relative;
+  z-index: 1;
 }
 
-.login-overlay .bg__particles{
+/* =========================================================
+   IDIOMA (canto superior direito) — menu suspenso
+========================================================= */
+.login-overlay .login-lang{
+  position: relative;
+  z-index: 10; /* menu abre por cima dos campos do formulário */
+}
+
+
+.login-overlay .login-lang__toggle{
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  margin-right: -8px; /* alinha a bandeira/texto com a borda do card */
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+
+.login-overlay .login-lang__flag{
+  width: 22px;
+  height: 15px;
+  display: block;
+  flex: none;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--flag-ring);
+}
+
+.login-overlay .login-lang__toggle:hover{
+  background: var(--hover);
+}
+
+.login-overlay .login-lang__toggle:focus-visible{
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 4px var(--green-ring);
+}
+
+.login-overlay .login-lang__globe{
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.login-overlay .login-lang__caret{
+  width: 18px;
+  height: 18px;
+  margin-left: -4px;
+  flex: none;
+  transition: transform .15s ease;
+}
+
+.login-overlay .login-lang.is-open .login-lang__caret{
+  transform: rotate(180deg);
+}
+
+.login-overlay .login-lang__menu{
   position: absolute;
-  inset: 0;
-  opacity: .55;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 200px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  box-shadow: var(--menu-shadow);
 }
 
-.login-overlay .bg__grid{
-  position: absolute;
-  inset: -2px;
-  background:
-    linear-gradient(to right, rgba(60,255,106,0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(60,255,106,0.05) 1px, transparent 1px);
-  background-size: 56px 56px;
-  transform: perspective(900px) rotateX(58deg) translateY(160px);
-  filter: blur(.4px);
-  opacity: .35;
-  mask-image: radial-gradient(circle at 50% 40%, black 10%, rgba(0,0,0,0.2) 55%, transparent 78%);
+.login-overlay .login-lang__menu[hidden]{ display: none; }
+
+.login-overlay .login-lang__option{
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
 }
 
-.login-overlay .bg__scan{
-  position: absolute;
-  inset: 0;
-  background: none;
-  opacity: 0;
-  animation: none;
+.login-overlay .login-lang__option:hover,
+.login-overlay .login-lang__option:focus-visible{
+  outline: none;
+  background: var(--hover);
 }
 
-@keyframes login_scan{
-  from{ transform: translateY(-120%); }
-  to{ transform: translateY(120%); }
+.login-overlay .login-lang__option img{
+  width: 22px;
+  height: 15px;
+  display: block;
+  flex: none;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--flag-ring);
 }
 
-.login-overlay .bg__glow{
-  position: absolute;
-  inset: 0;
-  background: none;
-  filter: none;
-  opacity: 0;
+.login-overlay .login-lang__option span{ flex: 1; }
+
+.login-overlay .login-lang__check{
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--green);
+  visibility: hidden;
+}
+
+.login-overlay .login-lang__option.is-active{
+  font-weight: 600;
+}
+
+.login-overlay .login-lang__option.is-active .login-lang__check{
+  visibility: visible;
 }
 
 /* =========================================================
    LAYOUT CENTRAL
 ========================================================= */
 .login-overlay .shell{
-  min-height: 100vh;
+  flex: 1;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 24px 24px 16vh; /* puxa “centro” um pouco pra cima */
-  position: relative;
-  z-index: 2;
+  padding: 48px 24px 32px;
 }
 
 /* =========================================================
-   CARD LOGIN
+   CARD LOGIN (caixa branca por cima das partículas)
 ========================================================= */
 .login-overlay .card{
-  width: min(400px, 92vw);
-  background: linear-gradient(180deg, var(--card), var(--card2));
-  border-radius: var(--radius);
-  border: 1px solid var(--stroke);
-  box-shadow: var(--shadow);
-  backdrop-filter: var(--blur);
-  padding: 10px 18px 18px;
-  position: relative;
-  overflow: hidden;
-}
-
-.login-overlay .card::after{
-  content:"";
-  position:absolute;
-  inset:0;
-  border-radius: var(--radius);
-  border: 1px solid rgba(60,255,106,0.14);
-  pointer-events: none;
+  width: min(400px, 100%);
+  padding: 36px 32px 32px;
+  background: var(--card-bg);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  box-shadow: var(--card-shadow);
 }
 
 /* =========================================================
@@ -165,66 +263,33 @@
 .login-overlay .brand{
   display: flex;
   justify-content: center;
-  align-items: center;
-  margin-bottom: 4px;
+  margin-bottom: 22px;
 }
 
-.login-overlay .brand__mark{
-  width: 320px;
-  height: 150px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.login-overlay .brand__mark img{
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-}
-
-/* Idiomas no login */
-.login-overlay .login-langs{
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin: -6px 0 6px;
-}
-
-.login-overlay .lang-btn{
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid transparent;
-  background: transparent;
-  padding: 4px;
-  border-radius: 10px;
-  cursor: pointer;
-  opacity: .85;
-  transition: transform .12s ease, opacity .15s ease, background .15s ease, border-color .15s ease;
-}
-
-.login-overlay .lang-btn:hover{
-  transform: translateY(-1px) scale(1.05);
-  opacity: 1;
-  border-color: rgba(255,255,255,0.15);
-  background: rgba(255,255,255,0.06);
-}
-
-.login-overlay .lang-btn img{
-  width: 28px;
-  height: 18px;
+.login-overlay .brand__logo{
+  height: 44px;
+  width: auto;
+  max-width: 100%;
   display: block;
-  border-radius: 3px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+  filter: var(--logo-filter);
 }
 
-/* Divider */
-.login-overlay .divider{
-  height: 1px;
-  margin: 4px 0 8px;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+/* Cabeçalho do card: "Login" à esquerda, idioma à direita */
+.login-overlay .card-head{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.login-overlay .login-title{
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--text);
+  text-align: left;
 }
 
 /* =========================================================
@@ -233,55 +298,74 @@
 .login-overlay .form{
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 22px;
 }
 
 .login-overlay .field{
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .login-overlay .field__label{
-  font-size: 12px;
-  letter-spacing: .02em;
-  color: rgba(230,238,252,0.75);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
 }
+
+/* asterisco vermelho de campo obrigatório (igual ao Irricontrol One) */
+.login-overlay .field__label::before{
+  content: "* ";
+  color: #e5484d;
+  font-weight: 600;
+}
+
+.login-overlay .field__hint:empty{ display: none; }
 
 .login-overlay .field__wrap{
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
 }
 
 .login-overlay input{
   width: 100%;
-  height: 44px;
-  border-radius: 14px;
-  border: 1px solid rgba(255,255,255,0.10);
-  background: rgba(0,0,0,0.18);
+  height: 50px;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--border);
+  background: var(--field-bg);
   color: var(--text);
+  font-size: 15px;
+  font-family: inherit;
   outline: none;
-  padding: 0 44px 0 14px;
+  padding: 0 46px 0 44px; /* ícone à esquerda, olho à direita */
   transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
 }
 
 .login-overlay input::placeholder{
-  color: rgba(230,238,252,0.35);
+  color: var(--placeholder);
+}
+
+.login-overlay input:hover{
+  border-color: var(--border-strong);
 }
 
 .login-overlay input:focus{
-  border-color: rgba(60,255,106,0.35);
-  box-shadow: 0 0 0 3px rgba(34,197,94,0.14);
-  background: rgba(0,0,0,0.24);
+  border-color: var(--green);
+  box-shadow: 0 0 0 4px var(--green-ring);
+  background: var(--surface);
 }
 
+/* Autofill do Chrome sem fundo amarelo/azul */
+.login-overlay input:-webkit-autofill{
+  -webkit-box-shadow: 0 0 0 1000px var(--surface) inset;
+  -webkit-text-fill-color: var(--text);
+}
+
+/* Ícone do usuário (à esquerda) */
 .login-overlay .field__icon{
   position: absolute;
-  right: 14px;
-  opacity: .55;
-  font-size: 16px;
+  left: 14px;
   pointer-events: none;
 }
 
@@ -289,43 +373,36 @@
   width: 18px;
   height: 18px;
   display: block;
-  filter: brightness(0) invert(1);
-  opacity: .75;
+  filter: var(--icon-filter);
+  opacity: .45;
 }
 
-/* Botão olho */
+/* Botão olho (à direita) */
 .login-overlay .iconBtn{
   position: absolute;
-  right: 8px;
-  height: 32px;
-  width: 36px;
+  right: 6px;
+  height: 36px;
+  width: 38px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: 8px;
   border: none;
   background: transparent;
-  color: rgba(230,238,252,0.75);
   cursor: pointer;
-  transition: transform .12s ease, opacity .15s ease;
+  transition: background .15s ease;
 }
 
 .login-overlay .iconBtn:hover{
-  transform: translateY(-1px);
-  opacity: .95;
-}
-
-.login-overlay .icon-eye,
-.login-overlay .icon-eye-off{
-  display: block;
+  background: var(--hover);
 }
 
 .login-overlay .iconBtn img{
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
   display: block;
-  filter: brightness(0) invert(1);
-  opacity: .85;
+  filter: var(--icon-filter);
+  opacity: .5;
 }
 
 /* =========================================================
@@ -333,13 +410,13 @@
 ========================================================= */
 .login-overlay .error{
   display: none;
-  border-radius: 14px;
-  border: 1px solid rgba(255,77,77,0.35);
-  background: rgba(255,77,77,0.10);
-  color: rgba(255,190,190,0.95);
-  padding: 10px 12px;
-  font-size: 13px;
-  line-height: 1.25;
+  border-radius: var(--radius);
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  padding: 11px 14px;
+  font-size: 14px;
+  line-height: 1.35;
 }
 
 .login-overlay .error.is-on{
@@ -350,92 +427,147 @@
    BUTTON
 ========================================================= */
 .login-overlay .btn{
-  position: relative;
-  height: 46px;
+  height: 52px;
+  margin-top: 10px;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius);
   cursor: pointer;
-  color: #061010;
-  font-weight: 500;
-  letter-spacing: .02em;
-
-  background: linear-gradient(90deg, var(--green2), var(--green));
-  box-shadow: 0 18px 42px rgba(34,197,94,0.18);
-  overflow: hidden;
-
-  transition: transform .12s ease, filter .15s ease, box-shadow .15s ease;
+  color: #fff;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  background: var(--btn-bg);
+  box-shadow: none;
+  transition: background .15s ease, box-shadow .15s ease, transform .12s ease;
 }
 
 .login-overlay .btn:hover{
-  transform: translateY(-1px);
-  filter: brightness(1.05);
-  box-shadow: 0 22px 56px rgba(34,197,94,0.22);
+  background: var(--btn-bg-hover);
+}
+
+.login-overlay .btn:active{
+  transform: translateY(1px);
+}
+
+.login-overlay .btn:focus-visible{
+  outline: none;
+  box-shadow: 0 0 0 4px var(--green-ring);
 }
 
 .login-overlay .btn:disabled{
-  cursor: not-allowed;
-  opacity: .85;
-  filter: grayscale(.1);
-}
-
-.login-overlay .btn__text{
-  position: relative;
-  z-index: 2;
-}
-
-.login-overlay .btn__shine{
-  position: absolute;
-  inset: -20px;
-  background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.35), transparent 55%);
-  transform: translateX(-45%);
-  animation: login_shine 2.8s ease-in-out infinite;
-  opacity: .55;
-}
-
-@keyframes login_shine{
-  0%,100%{ transform: translateX(-45%); }
-  50%{ transform: translateX(45%); }
+  cursor: progress;
+  opacity: .75;
+  box-shadow: none;
 }
 
 /* =========================================================
-   LEGAL + FOOTER
+   RODAPÉ
 ========================================================= */
-.login-overlay .legal{
-  margin: 6px 0 0;
-  font-size: 12px;
-  color: rgba(230,238,252,0.58);
-  line-height: 1.35;
-}
-
-.login-overlay .foot{
-  margin-top: 14px;
-  font-size: 12px;
-  color: rgba(230,238,252,0.55);
+.login-overlay .login-footer{
+  width: min(640px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 8px 0 24px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--subtle);
 }
 
-.login-version{
-  margin: 14px 0 0;
-  font-size: 16px;
-  letter-spacing: 0.03em;
-  color: rgba(255,255,255,0.85);
+.login-overlay .login-footer p{
+  margin: 0;
+}
+
+.login-overlay .login-footer__copy{
+  color: var(--footer-copy);
+}
+
+.login-overlay .login-footer__links{
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 18px;
+}
+
+.login-overlay .login-footer__links a{
+  color: var(--green);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.login-overlay .login-footer__links a:hover{
+  text-decoration: underline;
+}
+
+/* =========================================================
+   ESQUECEU A SENHA + TERMOS (padrão Irricontrol One)
+========================================================= */
+.login-overlay .login-forgot{
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 14px;
+}
+
+.login-overlay .login-forgot[hidden]{ display: none; }
+
+.login-overlay .login-forgot a{
+  color: var(--green);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.login-overlay .login-forgot a:hover{
+  text-decoration: underline;
+}
+
+.login-overlay .login-divider{
+  height: 1px;
+  margin: 26px 0 18px;
+  background: var(--border-soft);
+}
+
+.login-overlay .login-terms{
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* Versão logo abaixo do card */
+.login-overlay .login-version{
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--subtle);
+  text-align: center;
   user-select: none;
 }
 
-.login-overlay .dot{
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  background: radial-gradient(circle at 30% 30%, var(--green), rgba(34,197,94,0.25));
-  box-shadow: 0 0 18px rgba(34,197,94,0.28);
-}
+/* =========================================================
+   TELAS PEQUENAS
+========================================================= */
+@media (max-width: 480px){
+  .login-overlay .shell{
+    padding-top: 40px;
+    justify-content: flex-start;
+  }
 
-/* Pequenas telas */
-@media (max-width: 420px){
-  .login-overlay .brand__mark{
-    width: 260px;
-    height: 140px;
+  .login-overlay .card{
+    padding: 24px 20px 24px;
+    border-radius: 10px;
+  }
+
+  .login-overlay .brand{
+    margin-bottom: 18px;
+  }
+
+  .login-overlay .brand__logo{
+    height: 36px;
+  }
+
+  .login-overlay .login-title{
+    font-size: 20px;
   }
 }

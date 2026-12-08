@@ -1,5 +1,11 @@
 {
   "ui": {
+    "footer": {
+      "copyright": "Copyright © 2026 Irricontrol One - Все права защищены. 26.941.490/0002-03",
+      "site_irricontrol_one": "Сайт Irricontrol One",
+      "site_irricontrol": "Сайт Irricontrol",
+      "site_bauer": "Сайт Bauer"
+    },
   "themes": {
       "system": "Системная (авто)",
       "dark": "Тёмная",
@@ -39,6 +45,7 @@
       "remove_repeater": "Удалить репитер",
       "toggle_password": "Показать/скрыть пароль",
       "login_region": "Вход Irricontrol",
+      "login_welcome": "Вход",
       "overlay_opacity": "Прозрачность наложения",
       "map_region": "Карта",
       "toggle_panel": "Свернуть/развернуть панель",
@@ -52,7 +59,7 @@
       "tools": "Анализ",
       "legends_group": "Слои",
       "draw_group": "Рисовать",
-      "username": "Пользователь",
+      "username": "Имя пользователя или e-mail",
       "password": "Пароль",
       "template": "Шаблон",
       "choose_kmz": "Импорт KMZ/KML Файла",
@@ -99,6 +106,14 @@
       "editor_group": "Правка",
       "tower_height_m": "Высота башни (м):",
       "login_legal": "Вы входите в экспериментальную среду Irricontrol. Эта платформа предназначена исключительно для внутренних тестов, симуляций и валидаций.",
+      "login_subtitle": "Войдите в Irricontrol Connect, чтобы проводить исследования сигнала и радиопокрытия.",
+      "username_placeholder": "имя пользователя или email@example.com",
+      "password_placeholder": "Введите пароль",
+      "forgot_password": "Забыли пароль?",
+      "terms_prefix": "Используя платформу Irricontrol, вы подтверждаете, что прочитали и приняли",
+      "terms_link": "Условия использования",
+      "terms_and": "и",
+      "privacy_link": "Политику конфиденциальности",
       "secure_access": "Безопасный доступ",
       "template_info": "Шаблон:"
     },

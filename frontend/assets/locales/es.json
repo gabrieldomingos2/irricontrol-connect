@@ -1,5 +1,11 @@
 {
   "ui": {
+    "footer": {
+      "copyright": "Copyright © 2026 Irricontrol One - Todos los derechos reservados. 26.941.490/0002-03",
+      "site_irricontrol_one": "Sitio Irricontrol One",
+      "site_irricontrol": "Sitio Irricontrol",
+      "site_bauer": "Sitio Bauer"
+    },
   "themes": {
       "system": "Sistema (automático)",
       "dark": "Oscuro",
@@ -39,6 +45,7 @@
       "remove_repeater": "Eliminar repetidora",
       "toggle_password": "Mostrar/ocultar contraseña",
       "login_region": "Inicio de sesión Irricontrol",
+      "login_welcome": "Iniciar sesión",
       "overlay_opacity": "Opacidad de la superposición",
       "map_region": "Mapa",
       "toggle_panel": "Contraer/expandir panel",
@@ -52,7 +59,7 @@
       "tools": "Análisis",
       "legends_group": "Capas",
       "draw_group": "Dibujar",
-      "username": "Usuario",
+      "username": "Usuario o correo electrónico",
       "password": "Contraseña",
       "template": "Plantilla",
       "choose_kmz": "Importar Archivo KMZ/KML",
@@ -99,6 +106,14 @@
       "editor_group": "Editar",
       "tower_height_m": "Altura de la Torre (m):",
       "login_legal": "Está accediendo a un entorno experimental de Irricontrol. Esta plataforma está destinada exclusivamente a pruebas internas, simulaciones y validaciones.",
+      "login_subtitle": "Acceda a Irricontrol Connect para realizar estudios de señal y cobertura de radio.",
+      "username_placeholder": "usuario o correo@ejemplo.com",
+      "password_placeholder": "Ingrese su contraseña",
+      "forgot_password": "¿Olvidó su contraseña?",
+      "terms_prefix": "Al usar la plataforma Irricontrol, usted declara que ha leído y aceptado los",
+      "terms_link": "Términos y Condiciones",
+      "terms_and": "y la",
+      "privacy_link": "Política de Privacidad",
       "secure_access": "Acceso Seguro",
       "template_info": "Plantilla:"
     },
