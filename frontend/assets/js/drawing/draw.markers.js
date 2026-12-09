@@ -489,6 +489,7 @@ function addRepetidoraNoPainel(repeater) {
     AppState.overlaysVisiveis = AppState.overlaysVisiveis.filter((o) => o !== repeater.overlay);
     AppState.marcadoresLegenda = AppState.marcadoresLegenda.filter((l) => l !== repeater.label);
     typeof atualizarPainelDados == "function" && atualizarPainelDados();
+    typeof renderProjectTree == "function" && renderProjectTree();
     setTimeout(() => {
       reavaliarPivosViaAPI?.();
       updateDownloadActivePngsButtonState?.();

@@ -243,7 +243,11 @@ async function handleKmzFileSelect(event) {
     // cobertura não entra como candidata: ela volta já simulada.
     const coberturas = Array.isArray(result.coberturas) ? result.coberturas : [];
     const isCoverageSite = (a) => coberturas.some((c) => Math.abs(c.lat - a.lat) < 1e-5 && Math.abs(c.lon - a.lon) < 1e-5);
-    drawAntenaCandidates(coberturas.length ? antenas.filter((a) => !isCoverageSite(a)) : antenas);
+    const towersCandidatas = coberturas.length ? antenas.filter((a) => !isCoverageSite(a)) : antenas;
+    // A torre de um estudo restaurado sai da lista de candidatas de vez. Senão,
+    // ao excluir esse estudo, ela voltava pro mapa como "Torre do KMZ".
+    AppState.currentProcessedKmzData.antenas = JSON.parse(JSON.stringify(towersCandidatas));
+    drawAntenaCandidates(towersCandidatas);
     drawBombas(AppState.lastBombasDataDrawn);
     drawPivos(AppState.lastPivosDataDrawn);
     drawCirculos();

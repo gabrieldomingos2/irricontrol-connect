@@ -28,7 +28,15 @@ async function handleDeleteMainStudy() {
   AppState.antenaGlobal = null;
   AppState.marcadorAntena = null;
 
-  originalCandidate && drawAntenaCandidates([originalCandidate]);
+  // Se a antena principal veio de uma torre do KMZ, a torre volta como
+  // candidata. Redesenha TODAS as candidatas (antes só voltava essa e as
+  // outras sumiam), menos as que já estão ocupadas por uma repetidora ativa.
+  if (originalCandidate) {
+    const ocupada = (a) => (AppState.repetidoras || []).some((r) => Math.abs(r.lat - a.lat) < 1e-5 && Math.abs(r.lon - a.lon) < 1e-5);
+    drawAntenaCandidates((AppState.currentProcessedKmzData?.antenas || []).filter((a) => !ocupada(a)));
+    typeof applyTowerVisibility == "function" && applyTowerVisibility();
+  }
+  typeof renderProjectTree == "function" && renderProjectTree();
   await reavaliarPivosViaAPI();
   atualizarPainelDados();
   updatePdfButtonState(hasActiveCoverageOverlays());
