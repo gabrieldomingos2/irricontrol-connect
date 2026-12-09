@@ -31,7 +31,7 @@
       "draw_pivot": "New Circular Pivot",
       "draw_sector_pivot": "New Simple Sector Pivot",
       "draw_pacman_pivot": "New Pivot with Directional Arc",
-      "draw_irripump": "Add Pump Station (Irripump)",
+      "draw_irripump": "Add Irripump",
       "draw_spoti": "Add SPOTi",
       "repeater_panel_setup": "Configure Repeater",
       "search_coordinates": "Locate by Coordinates",

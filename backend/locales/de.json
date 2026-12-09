@@ -16,7 +16,7 @@
       "draw_pivot": "Neuer kreisförmiger Pivot",
       "draw_sector_pivot": "Neuer einfacher Sektor-Pivot",
       "draw_pacman_pivot": "Neuer Pivot mit Richtungsbogen",
-      "draw_irripump": "Pumpstation hinzufügen (Irripump)",
+      "draw_irripump": "Irripump hinzufügen",
       "repeater_panel_setup": "Repeater konfigurieren",
       "search_coordinates": "Nach Koordinaten suchen",
       "toggle_antenna_legends": "Antennenlegenden",
@@ -47,6 +47,7 @@
       "receiver": "Empfänger:",
       "total_repeaters": "Repeater gesamt:",
       "pump_houses": "Irripumps:",
+      "spotis": "SPOTi:",
       "repeater": "Repeater",
       "pivo_distance_label": "Entfernung zum Ziel:",
       "powered_by": "Powered by Irricontrol",
@@ -248,7 +249,8 @@
       "main_antenna": "Hauptantenne",
       "pivots_markers": "Pivot-Markierungen",
       "pivot_areas": "Pivot-Bereiche",
-      "pumps": "Pumpstationen"
+      "pumps": "Pumpstationen",
+      "spotis": "SPOTi"
     },
     "repeaters": {
       "solar_repeater": "Solar-Repeater - {height}",

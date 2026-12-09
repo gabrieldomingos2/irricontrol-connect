@@ -19,6 +19,7 @@ from backend.config import settings
 from backend.exceptions import PDFGenerationError
 from backend.services.i18n_service import i18n_service
 from backend.services.kmz_exporter import _get_formatted_entity_name_for_backend
+from backend.services.kmz_parser import eh_spoti_nome
 
 logger = logging.getLogger("irricontrol")
 
@@ -248,7 +249,8 @@ class PDFReportGenerator:
             pivo_num = match.group(1) if match else ""
             name = f"{self.t('entity_names.pivot')} {pivo_num}".strip()
         elif item.get("type") == "bomba":
-            name = self.t("entity_names.irripump")
+            # Mantém o nome do app ("Irripump 02", "SPOTi 01").
+            name = str(item.get("nome") or "").strip() or self.t("entity_names.irripump")
         elif is_main_antenna_table:
             name = _get_formatted_entity_name_for_backend(item, True, self.t, for_pdf=True)
         elif is_central_table:
@@ -421,7 +423,11 @@ class PDFReportGenerator:
             self.add_text_line(self.t("ui.labels.total_repeaters"), total_repetidoras)
             # Projeto sem central: mostra "-" em vez de 0.
             self.add_text_line(self.t("ui.labels.central_count"), total_centrais or "-")
-            self.add_text_line(self.t("ui.labels.pump_houses"), len(bombas_data))
+            # Irripumps e SPOTi contados e listados separados.
+            irripumps_data = [b for b in bombas_data if not eh_spoti_nome(b.get("nome"))]
+            spotis_data = [b for b in bombas_data if eh_spoti_nome(b.get("nome"))]
+            self.add_text_line(self.t("ui.labels.pump_houses"), len(irripumps_data))
+            spotis_data and self.add_text_line(self.t("ui.labels.spotis"), len(spotis_data))
             self.pdf.ln(3)
 
             all_centrals: List[Dict[str, Any]] = []
@@ -467,7 +473,8 @@ class PDFReportGenerator:
             if all_repeaters:
                 self.add_equipment_table(self.t("ui.labels.repeaters"), all_repeaters)
 
-            self.add_equipment_table(self.t("ui.labels.pump_houses"), bombas_data)
+            self.add_equipment_table(self.t("ui.labels.pump_houses"), irripumps_data)
+            self.add_equipment_table(self.t("ui.labels.spotis"), spotis_data)
             self.add_equipment_table(self.t("ui.labels.pivots"), pivos_data)
 
             if map_image_base64:

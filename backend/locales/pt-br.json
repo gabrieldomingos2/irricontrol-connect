@@ -16,7 +16,7 @@
       "draw_pivot": "Novo Pivô Circular",
       "draw_sector_pivot": "Novo Pivô Setorial Simples",
       "draw_pacman_pivot": "Novo Pivô com Arco Direcional",
-      "draw_irripump": "Adicionar Estação de Bomba (Irripump)",
+      "draw_irripump": "Adicionar Irripump",
       "repeater_panel_setup": "Configurar Repetidora",
       "search_coordinates": "Localizar por Coordenadas",
       "toggle_antenna_legends": "Legendas das Antenas",
@@ -47,6 +47,7 @@
       "receiver": "Receptor:",
       "total_repeaters": "Total Repetidoras:",
       "pump_houses": "Irripumps:",
+      "spotis": "SPOTi:",
       "repeater": "Repetidora",
       "pivo_distance_label": "Distância até o Alvo:",
       "powered_by": "Desenvolvido por Irricontrol",
@@ -249,7 +250,8 @@
       "main_antenna": "Antena Principal",
       "pivots_markers": "Marcadores de Pivôs",
       "pivot_areas": "Áreas dos Pivôs",
-      "pumps": "Estações de Bombeamento"
+      "pumps": "Estações de Bombeamento",
+      "spotis": "SPOTi"
     },
     "repeaters": {
       "solar_repeater": "Repetidora Solar - {height}",

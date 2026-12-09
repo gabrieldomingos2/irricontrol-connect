@@ -16,7 +16,7 @@
       "draw_pivot": "Новый Круговой Пивот",
       "draw_sector_pivot": "Новый Простой Секторный Пивот",
       "draw_pacman_pivot": "Новый Пивот с Направленной Дугой",
-      "draw_irripump": "Добавить Насосную Станцию (Irripump)",
+      "draw_irripump": "Добавить Irripump",
       "repeater_panel_setup": "Настроить Ретранслятор",
       "search_coordinates": "Найти по Координатам",
       "toggle_antenna_legends": "Легенды Антенн",
@@ -47,6 +47,7 @@
       "receiver": "Приемник:",
       "total_repeaters": "Всего Ретрансляторов:",
       "pump_houses": "Irripumps:",
+      "spotis": "SPOTi:",
       "repeater": "Ретранслятор",
       "pivo_distance_label": "Расстояние до Цели:",
       "powered_by": "Разработано Irricontrol",
@@ -248,7 +249,8 @@
       "main_antenna": "Основная Антенна",
       "pivots_markers": "Метки Пивотов",
       "pivot_areas": "Области Пивотов",
-      "pumps": "Насосные Станции"
+      "pumps": "Насосные Станции",
+      "spotis": "SPOTi"
     },
     "repeaters": {
       "solar_repeater": "Солнечный Ретранслятор - {height}",

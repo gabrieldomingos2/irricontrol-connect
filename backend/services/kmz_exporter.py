@@ -17,6 +17,7 @@ from geopy.point import Point
 
 from backend.config import settings
 from backend.services.i18n_service import i18n_service
+from backend.services.kmz_parser import SPOTI_NAME, eh_spoti_nome
 
 logger = logging.getLogger("irricontrol")
 
@@ -386,11 +387,21 @@ def _add_secondary_folders(doc, pivos, ciclos, bombas, style, t: Callable):
                 pol.style.linestyle.color = simplekml.Color.red
                 pol.style.linestyle.width = 4
 
-    if bombas:
-        f_bombas = doc.newfolder(name=t("kml.folders.pumps"))
-        for i, b_data in enumerate(bombas):
-            nome_padronizado = f'{t("entity_names.irripump")} {i + 1}'
-            f_bombas.newpoint(name=nome_padronizado, coords=[(b_data["lon"], b_data["lat"])]).style = style
+    # Irripumps e SPOTi em pastas separadas, com o nome que está no app
+    # ("SPOTi 01"). Antes tudo virava "Irripump N" e, ao reabrir o KMZ, o
+    # SPOTi voltava como Irripump.
+    irripumps = [b for b in bombas if not eh_spoti_nome(b.get("nome"))]
+    spotis = [b for b in bombas if eh_spoti_nome(b.get("nome"))]
+    for titulo, lista, base in (
+        (t("kml.folders.pumps"), irripumps, t("entity_names.irripump")),
+        (t("kml.folders.spotis"), spotis, SPOTI_NAME),
+    ):
+        if not lista:
+            continue
+        pasta = doc.newfolder(name=titulo)
+        for i, b_data in enumerate(lista):
+            nome = str(b_data.get("nome") or "").strip() or f"{base} {i + 1:02d}"
+            pasta.newpoint(name=nome, coords=[(b_data["lon"], b_data["lat"])]).style = style
 
 
 # ---------------------------------------------------------------------------

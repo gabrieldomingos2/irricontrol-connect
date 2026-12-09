@@ -60,6 +60,11 @@ PIVO_RAIO_MINIMO_M: float = 50.0
 # Pega "SPOTi 1", "spoti", "SPOT-i 02"... (nome já normalizado: sem hífen).
 SPOTI_NAME = "SPOTi"
 SPOTI_REGEX = re.compile(r"spot\s*i(?![a-z])", re.IGNORECASE)
+
+
+def eh_spoti_nome(nome: Optional[str]) -> bool:
+    """True se o nome da bomba é de SPOTi ("SPOTi 01", "spot-i"...). Usado no PDF e no KMZ."""
+    return bool(SPOTI_REGEX.search(normalizar_nome(nome or "")))
 HEIGHT_REGEX = re.compile(r"[\s-]*(\d+)\s*(m|metros|м)\s*$", re.IGNORECASE)
 # KML de fazenda real fica na casa de poucos MB; 200MB já é folga de sobra.
 MAX_KML_UNCOMPRESSED_BYTES: int = 200 * 1024 * 1024
