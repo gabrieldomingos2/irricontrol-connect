@@ -249,29 +249,55 @@ function handleFullscreenExit() {
 document.addEventListener("fullscreenchange", handleFullscreenExit);
 document.addEventListener("webkitfullscreenchange", handleFullscreenExit);
 
+// Preenche um bloco de cobertura (pivôs ou irripumps).
+// simulated = false → cinza, "não simulado". true → barra + "X com sinal" / "Y sem sinal".
+function preencherCobertura(blocoId, total, semSinal, simulated) {
+  const bloco = document.getElementById(blocoId);
+  if (!bloco) return;
+  const comSinal = Math.max(0, total - semSinal);
+  const idle = !simulated || total === 0;
+  bloco.classList.toggle("is-idle", idle);
+  bloco.classList.toggle("has-out", !idle && semSinal > 0);
+
+  const okBar = bloco.querySelector(".cov-bar-ok");
+  const noBar = bloco.querySelector(".cov-bar-no");
+  const okTxt = bloco.querySelector(".cov-ok");
+  const noTxt = bloco.querySelector(".cov-no");
+  const pctOk = idle ? 0 : (comSinal / total) * 100;
+  okBar && (okBar.style.width = `${pctOk}%`);
+  noBar && (noBar.style.width = `${idle ? 0 : 100 - pctOk}%`);
+
+  if (idle) {
+    okTxt && (okTxt.textContent = total === 0 ? "" : t("ui.labels.not_simulated"));
+    noTxt && (noTxt.textContent = "");
+    return;
+  }
+  okTxt && (okTxt.textContent = t("ui.labels.count_in_signal", { count: comSinal }));
+  noTxt && (noTxt.textContent = t("ui.labels.count_no_signal", { count: semSinal }));
+}
+
 function atualizarPainelDados() {
   ensureAppState();
 
   const pivos = Array.isArray(AppState.lastPivosDataDrawn) ? AppState.lastPivosDataDrawn : [];
   const bombas = Array.isArray(AppState.lastBombasDataDrawn) ? AppState.lastBombasDataDrawn : [];
-  const foraCobertura = pivos.filter((p) => p?.fora).length;
-
-  const templateInfoEl = document.getElementById("template-info");
-  const totalPivosEl = document.getElementById("total-pivos");
-  const foraCoberturaEl = document.getElementById("fora-cobertura");
-  const foraCoberturaStatEl = document.getElementById("fora-cobertura-stat");
-  const totalBombasEl = document.getElementById("total-bombas");
-  const totalBombasValueEl = document.getElementById("total-bombas-value");
+  // Mesmo critério da árvore do projeto: simulou se tem central ou repetidora.
+  const simulated = !!AppState.antenaGlobal || (AppState.repetidoras || []).length > 0;
+  const pivosSemSinal = pivos.filter((p) => p?.fora).length;
+  const bombasSemSinal = bombas.filter((b) => b?.fora !== false).length;
 
   // Antes da primeira simulação AppState.templateSelecionado ainda está
   // vazio; mostra o que está escolhido no select (o padrão já vem marcado).
   const templateAtual = AppState.templateSelecionado || templateSelect?.value || "--";
+  const templateInfoEl = document.getElementById("template-info");
   templateInfoEl && (templateInfoEl.textContent = `${t("ui.labels.template_info")} ${templateAtual}`);
+
+  const totalPivosEl = document.getElementById("total-pivos");
+  const totalBombasValueEl = document.getElementById("total-bombas-value");
   totalPivosEl && (totalPivosEl.textContent = pivos.length);
-  foraCoberturaEl && (foraCoberturaEl.textContent = foraCobertura);
-  // Vermelho só quando tem pivô sem sinal; com 0 fica neutro.
-  foraCoberturaStatEl && foraCoberturaStatEl.classList.toggle("is-zero", foraCobertura === 0);
   totalBombasValueEl && (totalBombasValueEl.textContent = bombas.length);
+  preencherCobertura("cov-pivos", pivos.length, pivosSemSinal, simulated);
+  preencherCobertura("cov-bombas", bombas.length, bombasSemSinal, simulated);
 
   // Rede de rádio: toda repetidora conta como repetidora (inclusive a 1ª
   // simulada). Só vira central se o usuário escolher "Central" no menu.
@@ -281,7 +307,15 @@ function atualizarPainelDados() {
     typeof countRadioNetwork == "function" ? countRadioNetwork() : { centrais: 0, repetidoras: 0 };
   totalCentralEl && (totalCentralEl.textContent = totalCentral);
   totalRepetidorasEl && (totalRepetidorasEl.textContent = totalRepetidoras);
+
+  // Dica do próximo passo: tem pivô/irripump na tela mas ainda não simulou.
+  const hintEl = document.getElementById("data-hint");
+  hintEl && (hintEl.hidden = simulated || (pivos.length + bombas.length) === 0);
 }
+
+// Troca de idioma ou de template: refaz os textos do painel.
+document.addEventListener("i18n:applied", () => atualizarPainelDados());
+templateSelect?.addEventListener("change", () => atualizarPainelDados());
 
 // Atualiza o contador sempre que um item entra ou sai da lista de repetidoras
 // (simulação, nova repetidora, remoção, reset), sem precisar mexer em cada função.
@@ -425,7 +459,17 @@ function syncRepPanelLock() {
   panel.querySelectorAll("input, #confirmar-repetidora").forEach((el) => {
     el.disabled = locked;
   });
+  // Balão: travado explica o que fazer; liberado diz o que o botão faz.
+  const btn = panel.querySelector("#confirmar-repetidora");
+  if (btn) {
+    const tip = t(locked ? "tooltips.run_simulation_locked" : "tooltips.run_signal_simulation");
+    btn.title = tip;
+    btn.setAttribute("aria-label", tip);
+  }
 }
+
+// Troca de idioma reaplica o data-i18n; refaz o balão certo.
+document.addEventListener("i18n:applied", () => syncRepPanelLock());
 
 function makeDraggable(panel, handle) {
   if (!panel || !handle || handle.dataset.dragBound) return;

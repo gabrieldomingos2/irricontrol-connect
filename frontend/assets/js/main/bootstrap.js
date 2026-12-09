@@ -1,7 +1,7 @@
 // Bundle único (gerado por npm run build:js) com core.state.js, core.modes.js,
 // feature.los.js, feature.pivots.js, feature.repeaters.js e feature.project-tree.js, nessa ordem -
 // so carregado apos o login para nao pesar a tela inicial de quem nao logou.
-const MAIN_MODULE_SCRIPTS = ["dist/main-modules.bundle.js?v=36"];
+const MAIN_MODULE_SCRIPTS = ["dist/main-modules.bundle.js?v=37"];
 
 function loadMainScript(src) {
   return new Promise((resolve, reject) => {
@@ -582,6 +582,8 @@ function updateActionButtonsI18n() {
     }
 
     updateKmzButtonState(hasActiveCoverageOverlays());
+    updatePdfButtonState(hasActiveCoverageOverlays());
+    typeof updateDownloadActivePngsButtonState == "function" && updateDownloadActivePngsButtonState();
 
     const resetBtn = document.getElementById("resetar-btn");
     resetBtn && (resetBtn.setAttribute("title", t("tooltips.reset")), resetBtn.setAttribute("aria-label", t("ui.buttons.reset")));

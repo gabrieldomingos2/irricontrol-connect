@@ -53,12 +53,12 @@
   <!-- ===========================
       CSS DA APLICAÇÃO
       =========================== -->
-  <link rel="stylesheet" href="assets/css/style.css?v=45" />
+  <link rel="stylesheet" href="assets/css/style.css?v=46" />
   <link rel="stylesheet" href="assets/css/login.css?v=22" />
   <!-- Layout mobile/tablet (modo visualização) - só atua em telas <=768px -->
   <link rel="stylesheet" href="assets/css/mobile.css?v=52" />
   <!-- Temas além do escuro padrão: paletas + seletor (assets/js/theme.js) -->
-  <link rel="stylesheet" href="assets/css/themes.css?v=2" />
+  <link rel="stylesheet" href="assets/css/themes.css?v=4" />
 </head>
 
 <body class="bg-[#060B10] text-white h-screen w-screen overflow-hidden">
@@ -514,7 +514,7 @@
         class="sidebar-button w-full h-9 flex items-center justify-center gap-2 border border-white/15 rounded-lg backdrop-blur bg-white/5 text-white/70 shadow-sm mb-3"
         type="button"
         data-i18n-attr="title,aria-label"
-        data-i18n="tooltips.run_signal_simulation"
+        data-i18n="tooltips.run_simulation_locked"
         aria-label="Executa a simulação do sinal">
         <span class="sidebar-icon w-5 h-5" style="-webkit-mask-image: url(assets/images/radio.svg); mask-image: url(assets/images/radio.svg);"></span>
         <span class="text-sm font-medium" data-i18n="ui.buttons.simulate"></span>
@@ -540,13 +540,25 @@
           class="sidebar-button w-full h-10 flex items-center gap-2 border border-white/15 rounded-lg backdrop-blur bg-white/5 text-white/70 shadow-sm px-2 disabled:opacity-50 disabled:cursor-not-allowed"
           type="button"
           data-i18n-attr="title,aria-label"
-          data-i18n="tooltips.download_active_repeaters"
+          data-i18n="tooltips.download_repeaters_disabled"
           aria-label="Baixar Repetidoras ativas no mapa"
           disabled>
           <span class="sidebar-icon w-5 h-5 ml-2" style="-webkit-mask-image: url(assets/images/download.svg); mask-image: url(assets/images/download.svg);"></span>
           <span class="text-sm font-medium" data-i18n="ui.buttons.download_repeaters_short">Repetidoras</span>
         </button>
       </div>
+
+      <!-- Relatório completo: embaixo de KMZ/Repetidoras. O "PDF + KMZ" fica no balão (title, bootstrap.js:updatePdfButtonState) -->
+      <button id="exportar-pdf-btn"
+              class="sidebar-button sidebar-report-btn"
+              disabled
+              data-i18n-attr="title,aria-label"
+              data-i18n="tooltips.export_pdf_disabled"
+              type="button"
+              aria-label="Exportar relatório completo">
+        <i data-lucide="file-down" class="w-5 h-5"></i>
+        <span class="sidebar-report-title" data-i18n="ui.buttons.export_pdf_report">Exportar relatório completo</span>
+      </button>
     </div>
 
     <!-- Resetar: no desktop fica preso no rodapé da sidebar (style.css) -->
@@ -636,24 +648,37 @@
       <div class="panel-content">
         <p id="template-info" class="data-template"></p>
 
-        <!-- Números do estudo (preenchidos em ui.js:atualizarPainelDados).
-             Todos ficam sempre à mostra, começando em 0. -->
-        <div class="data-stats">
-          <div class="data-stat">
-            <span id="total-pivos" class="data-stat-value">0</span>
-            <span class="data-stat-label" data-i18n="ui.labels.stat_pivots">Pivôs</span>
+        <!-- Cobertura: pivôs e irripumps (preenchido em ui.js:atualizarPainelDados).
+             Antes de simular mostra "não simulado"; depois, barra verde/vermelha
+             com "X com sinal" à esquerda e "Y sem sinal" à direita. -->
+        <div class="data-section-title" data-i18n="ui.labels.coverage_section">Cobertura</div>
+
+        <div id="cov-pivos" class="cov-item is-idle">
+          <div class="cov-head">
+            <span class="cov-name" data-i18n="ui.labels.stat_pivots">Pivôs</span>
+            <span id="total-pivos" class="cov-total">0</span>
           </div>
-          <div id="fora-cobertura-stat" class="data-stat data-stat--danger is-zero">
-            <span id="fora-cobertura" class="data-stat-value">0</span>
-            <span class="data-stat-label" data-i18n="ui.labels.stat_no_signal">Sem sinal</span>
+          <div class="cov-bar" aria-hidden="true"><span class="cov-bar-ok"></span><span class="cov-bar-no"></span></div>
+          <div class="cov-foot">
+            <span class="cov-ok"></span>
+            <span id="fora-cobertura" class="cov-no"></span>
           </div>
-          <div id="total-bombas" class="data-stat">
-            <span id="total-bombas-value" class="data-stat-value">0</span>
-            <span class="data-stat-label" data-i18n="ui.labels.stat_pumps">Irripumps</span>
+        </div>
+
+        <div id="cov-bombas" class="cov-item is-idle">
+          <div class="cov-head">
+            <span class="cov-name" data-i18n="ui.labels.stat_pumps">Irripumps</span>
+            <span id="total-bombas-value" class="cov-total">0</span>
+          </div>
+          <div class="cov-bar" aria-hidden="true"><span class="cov-bar-ok"></span><span class="cov-bar-no"></span></div>
+          <div class="cov-foot">
+            <span class="cov-ok"></span>
+            <span class="cov-no"></span>
           </div>
         </div>
 
         <!-- Rede de rádio: Central (antena principal) + repetidoras da lista do painel Repetidoras -->
+        <div class="data-section-title" data-i18n="ui.labels.radio_network_section">Rede de rádio</div>
         <div class="data-stats data-stats--network">
           <div id="total-central-stat" class="data-stat">
             <span id="total-central" class="data-stat-value">0</span>
@@ -665,18 +690,8 @@
           </div>
         </div>
 
-        <div class="mt-2 pt-2 border-t border-white/10 flex justify-center">
-          <button id="exportar-pdf-btn"
-                  class="inline-flex items-center justify-center gap-2 text-green-400 hover:text-green-300 transition text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline disabled:text-gray-500 hover:underline"
-                  disabled
-                  data-i18n-attr="title,aria-label"
-                  data-i18n="tooltips.export_pdf_disabled"
-                  type="button"
-                  aria-label="Exportar relatório completo">
-            <i data-lucide="file-down" class="w-4 h-4"></i>
-            <span data-i18n="ui.buttons.export_pdf_report">Exportar Relatório Completo</span>
-          </button>
-        </div>
+        <!-- Dica: só aparece quando tem pivô/irripump e ainda não simulou -->
+        <p id="data-hint" class="data-hint" hidden data-i18n="ui.labels.data_hint_simulate">Clique numa torre do mapa pra escolher a central e simular.</p>
       </div>
     </div>
 
@@ -767,7 +782,7 @@
   <!-- Módulos da aplicação (bundle único, gerado por npm run build:js -->
   <!-- a partir dos arquivos individuais em assets/js/ - ordem definida  -->
   <!-- em scripts/build-js.mjs) -->
-  <script src="dist/app.bundle.js?v=31" defer></script>
+  <script src="dist/app.bundle.js?v=33" defer></script>
 
   <!-- Drawer da sidebar no layout mobile (independente do bundle) -->
   <script src="assets/js/mobile.js?v=21" defer></script>

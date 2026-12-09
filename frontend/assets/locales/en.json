@@ -36,7 +36,7 @@
       "search_coordinates": "Locate by Coordinates",
       "toggle_antenna_legends": "Antenna Legends",
       "restore_original_name": "Restore Original Name",
-      "export_pdf_report": "Export Full Report",
+      "export_pdf_report": "Export full report",
       "confirm_needed": "Confirmation Needed",
       "move_pivot_center": "Select to Move Only the Pivot Center",
       "save_position": "Save Position",
@@ -116,7 +116,13 @@
       "privacy_link": "Privacy Policy",
       "secure_access": "Secure Access",
       "template_info": "Template:",
-      "coverage_opacity": "Coverage transparency"
+      "coverage_opacity": "Coverage transparency",
+      "coverage_section": "Coverage",
+      "radio_network_section": "Radio network",
+      "data_hint_simulate": "Click a tower on the map to pick the central and simulate.",
+      "not_simulated": "Not simulated",
+      "count_in_signal": "{count} with signal",
+      "count_no_signal": "{count} without signal"
     },
     "languages": {
       "pt_br": "Português (BR)",
@@ -135,7 +141,7 @@
       "export_kmz": "Download KMZ File",
       "export_kmz_short": "KMZ",
       "download_repeaters_short": "Repeaters",
-      "export_pdf_report": "Export Full Report",
+      "export_pdf_report": "Export full report",
       "download_active_pngs": "Download Repeaters",
       "reset": "Reset",
       "simulate": "Run Simulation",
@@ -170,14 +176,16 @@
     "show_legends": "Show Legends",
     "run_diagnostic_from_source": "Run diagnostic from this source",
     "los_clear_at_highest_point": "Line of sight clear (Highest point: {elevation}m)",
-    "export_pdf_disabled": "Load a KMZ to generate the report.",
+    "export_pdf_disabled": "Run a signal study to generate the report.",
     "download_active_repeaters": "Downloads only the active repeaters currently visible on the map",
     "run_signal_simulation": "Runs the signal simulation",
     "load_kmz": "Imports and loads a KMZ or KML file",
     "export_kmz": "Downloads the complete project as a KMZ file",
     "export_kmz_disabled": "Run a signal study to download the KMZ.",
     "reset": "Clears everything and starts a new project",
-    "export_pdf_report": "Generates a bundle with the PDF report and the study's KMZ"
+    "export_pdf_report": "Generates a bundle with the PDF report and the study's KMZ",
+    "run_simulation_locked": "Click the map to place the repeater and run the simulation.",
+    "download_repeaters_disabled": "Run a signal study to download the repeaters."
   },
   "messages": {
     "success": {

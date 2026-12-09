@@ -36,7 +36,7 @@
       "search_coordinates": "Localizar por Coordenadas",
       "toggle_antenna_legends": "Legendas das Antenas",
       "restore_original_name": "Restaurar Nome Original",
-      "export_pdf_report": "Exportar Relatório Completo",
+      "export_pdf_report": "Exportar relatório completo",
       "confirm_needed": "Confirmação Necessária",
       "move_pivot_center": "Selecione para Mover Apenas o Centro do Pivô",
       "save_position": "Salvar Posição",
@@ -116,7 +116,13 @@
       "privacy_link": "Política de Privacidade",
       "secure_access": "Acesso Seguro",
       "template_info": "Template:",
-      "coverage_opacity": "Transparência da cobertura"
+      "coverage_opacity": "Transparência da cobertura",
+      "coverage_section": "Cobertura",
+      "radio_network_section": "Rede de rádio",
+      "data_hint_simulate": "Clique numa torre do mapa pra escolher a central e simular.",
+      "not_simulated": "Não simulado",
+      "count_in_signal": "{count} com sinal",
+      "count_no_signal": "{count} sem sinal"
     },
     "languages": {
       "pt_br": "Português (BR)",
@@ -135,7 +141,7 @@
       "export_kmz": "Baixar Arquivo KMZ",
       "export_kmz_short": "KMZ",
       "download_repeaters_short": "Repetidoras",
-      "export_pdf_report": "Exportar Relatório Completo",
+      "export_pdf_report": "Exportar relatório completo",
       "download_active_pngs": "Baixar Repetidoras",
       "reset": "Resetar",
       "simulate": "Executar Simulação",
@@ -170,14 +176,16 @@
     "show_legends": "Mostrar Legendas",
     "run_diagnostic_from_source": "Executa diagnóstico a partir desta fonte",
     "los_clear_at_highest_point": "Visada livre (Ponto mais alto: {elevation}m)",
-    "export_pdf_disabled": "Carregue um KMZ para gerar o relatório.",
+    "export_pdf_disabled": "Execute um estudo de sinal para gerar o relatório.",
     "download_active_repeaters": "Baixa apenas as repetidoras ativas exibidas no mapa",
     "run_signal_simulation": "Executa a simulação de sinal",
     "load_kmz": "Importa o arquivo KMZ ou KML do estudo",
     "export_kmz": "Baixa o estudo completo em KMZ",
     "export_kmz_disabled": "Execute um estudo de sinal para baixar o KMZ.",
     "reset": "Reinicia tudo para começar um novo estudo",
-    "export_pdf_report": "Gera um pacote com relatório em PDF e o KMZ do estudo"
+    "export_pdf_report": "Gera um pacote com relatório em PDF e o KMZ do estudo",
+    "run_simulation_locked": "Clique no mapa para posicionar a repetidora e executar a simulação.",
+    "download_repeaters_disabled": "Execute um estudo de sinal para baixar as repetidoras."
   },
   "messages": {
     "success": {

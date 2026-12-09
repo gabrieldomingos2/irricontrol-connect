@@ -815,7 +815,12 @@ function hasActiveCoverageOverlays() {
 
 function updateDownloadActivePngsButtonState() {
   const btn = document.getElementById("btn-download-active-pngs");
-  btn && (btn.disabled = !hasActiveCoverageOverlays());
+  if (!btn) return;
+  const enabled = hasActiveCoverageOverlays();
+  btn.disabled = !enabled;
+  const tip = t(enabled ? "tooltips.download_active_repeaters" : "tooltips.download_repeaters_disabled");
+  btn.title = tip;
+  btn.setAttribute("aria-label", tip);
 }
 
 function removePositioningMarker() {

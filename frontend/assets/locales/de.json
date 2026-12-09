@@ -116,7 +116,13 @@
       "privacy_link": "Datenschutzerklärung",
       "secure_access": "Sicherer Zugang",
       "template_info": "Vorlage:",
-      "coverage_opacity": "Transparenz der Abdeckung"
+      "coverage_opacity": "Transparenz der Abdeckung",
+      "coverage_section": "Abdeckung",
+      "radio_network_section": "Funknetz",
+      "data_hint_simulate": "Klicken Sie auf einen Turm auf der Karte, um die Zentrale zu wählen und zu simulieren.",
+      "not_simulated": "Nicht simuliert",
+      "count_in_signal": "{count} mit Signal",
+      "count_no_signal": "{count} ohne Signal"
     },
     "languages": {
       "pt_br": "Portugiesisch (BR)",
@@ -170,14 +176,16 @@
     "show_legends": "Legenden anzeigen",
     "run_diagnostic_from_source": "Diagnose von dieser Quelle ausführen",
     "los_clear_at_highest_point": "Sichtlinie frei (Höchster Punkt: {elevation}m)",
-    "export_pdf_disabled": "Laden Sie eine KMZ, um den Bericht zu erstellen.",
+    "export_pdf_disabled": "Führen Sie eine Signalstudie durch, um den Bericht zu erstellen.",
     "download_active_repeaters": "Lädt nur die aktiven Repeater herunter, die auf der Karte sichtbar sind",
     "run_signal_simulation": "Führt die Signalsimulation aus",
     "load_kmz": "Importiert und lädt eine KMZ- oder KML-Datei",
     "export_kmz": "Lädt das gesamte Projekt als KMZ-Datei herunter",
     "export_kmz_disabled": "Führen Sie eine Signalstudie durch, um die KMZ herunterzuladen.",
     "reset": "Setzt alles zurück und startet ein neues Projekt",
-    "export_pdf_report": "Erstellt ein Paket mit dem PDF-Bericht und der KMZ-Datei der Studie"
+    "export_pdf_report": "Erstellt ein Paket mit dem PDF-Bericht und der KMZ-Datei der Studie",
+    "run_simulation_locked": "Klicken Sie auf die Karte, um den Repeater zu platzieren und die Simulation auszuführen.",
+    "download_repeaters_disabled": "Führen Sie eine Signalstudie durch, um die Repeater herunterzuladen."
   },
   "messages": {
     "success": {

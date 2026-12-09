@@ -116,7 +116,13 @@
       "privacy_link": "Политику конфиденциальности",
       "secure_access": "Безопасный доступ",
       "template_info": "Шаблон:",
-      "coverage_opacity": "Прозрачность покрытия"
+      "coverage_opacity": "Прозрачность покрытия",
+      "coverage_section": "Покрытие",
+      "radio_network_section": "Радиосеть",
+      "data_hint_simulate": "Нажмите на вышку на карте, чтобы выбрать центральную станцию и запустить моделирование.",
+      "not_simulated": "Не смоделировано",
+      "count_in_signal": "{count} с сигналом",
+      "count_no_signal": "{count} без сигнала"
     },
     "languages": {
       "pt_br": "Португальский (Бразилия)",
@@ -170,14 +176,16 @@
     "show_legends": "Показать Легенду",
     "run_diagnostic_from_source": "Запустить диагностику из этого источника",
     "los_clear_at_highest_point": "Прямая видимость свободна (Самая высокая точка: {elevation}м)",
-    "export_pdf_disabled": "Загрузите KMZ, чтобы создать отчет.",
+    "export_pdf_disabled": "Выполните исследование сигнала, чтобы создать отчёт.",
     "download_active_repeaters": "Скачивает только активные ретрансляторы, которые видны на карте",
     "run_signal_simulation": "Выполняет симуляцию сигнала",
     "load_kmz": "Импортирует и загружает файл KMZ или KML",
     "export_kmz": "Скачивает весь проект в формате KMZ",
     "export_kmz_disabled": "Запустите анализ сигнала, чтобы скачать KMZ.",
     "reset": "Сбрасывает всё и начинает новый проект",
-    "export_pdf_report": "Создаёт пакет с PDF-отчётом и файлом KMZ исследования"
+    "export_pdf_report": "Создаёт пакет с PDF-отчётом и файлом KMZ исследования",
+    "run_simulation_locked": "Нажмите на карту, чтобы разместить ретранслятор и запустить моделирование.",
+    "download_repeaters_disabled": "Выполните исследование сигнала, чтобы скачать ретрансляторы."
   },
   "messages": {
     "success": {
