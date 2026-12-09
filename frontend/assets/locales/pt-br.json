@@ -408,6 +408,7 @@
     "resize_hint": "Arraste para aumentar/diminuir o gráfico (duplo clique volta ao padrão)",
     "new_path": "Novo caminho",
     "clear": "Limpar",
+    "close": "Fechar perfil de elevação",
     "no_path": "Sem caminho",
     "chart_min_avg_max": "Gráfico: Mín, Méd, Máx",
     "elevation": "Elevação: {min}, {avg}, {max} m",

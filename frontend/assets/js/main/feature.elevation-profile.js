@@ -29,6 +29,9 @@ function buildElevationProfileUI() {
         <span id="ep-loading" aria-live="polite"></span>
         <button type="button" id="ep-new" data-i18n="elevation_profile.new_path">${t("elevation_profile.new_path")}</button>
         <button type="button" id="ep-clear" data-i18n="elevation_profile.clear">${t("elevation_profile.clear")}</button>
+        <button type="button" id="ep-close" data-i18n="elevation_profile.close" data-i18n-attr="title,aria-label" title="${t("elevation_profile.close")}" aria-label="${t("elevation_profile.close")}">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
     </div>
     <div id="ep-chart-wrap"><canvas id="ep-canvas"></canvas></div>`;
@@ -39,6 +42,8 @@ function buildElevationProfileUI() {
 
   document.getElementById("ep-new").addEventListener("click", () => elevationProfileTool?.start());
   document.getElementById("ep-clear").addEventListener("click", () => elevationProfileTool?.clear());
+  // X: fecha o painel e desliga o botão do perfil na barra (igual clicar nele de novo).
+  document.getElementById("ep-close").addEventListener("click", () => closeElevationProfile());
 
   let saved = NaN;
   try { saved = parseFloat(localStorage.getItem(EP_PANEL_STORAGE_KEY)); } catch {}

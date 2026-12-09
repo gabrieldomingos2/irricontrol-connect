@@ -407,6 +407,7 @@
     "resize_hint": "Ziehen, um das Diagramm zu vergrößern/verkleinern (Doppelklick setzt zurück)",
     "new_path": "Neuer Pfad",
     "clear": "Löschen",
+    "close": "Höhenprofil schließen",
     "no_path": "Kein Pfad",
     "chart_min_avg_max": "Diagramm: Min, Mittel, Max",
     "elevation": "Höhe: {min}, {avg}, {max} m",

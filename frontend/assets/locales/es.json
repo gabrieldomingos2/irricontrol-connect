@@ -407,6 +407,7 @@
     "resize_hint": "Arrastre para agrandar/reducir el gráfico (doble clic vuelve al tamaño predeterminado)",
     "new_path": "Nuevo camino",
     "clear": "Limpiar",
+    "close": "Cerrar perfil de elevación",
     "no_path": "Sin camino",
     "chart_min_avg_max": "Gráfico: Mín, Prom, Máx",
     "elevation": "Elevación: {min}, {avg}, {max} m",

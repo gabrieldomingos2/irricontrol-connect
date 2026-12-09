@@ -408,6 +408,7 @@
     "resize_hint": "Drag to resize the chart (double-click resets to default)",
     "new_path": "New path",
     "clear": "Clear",
+    "close": "Close elevation profile",
     "no_path": "No path",
     "chart_min_avg_max": "Chart: Min, Avg, Max",
     "elevation": "Elevation: {min}, {avg}, {max} m",
