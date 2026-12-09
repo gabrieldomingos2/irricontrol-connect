@@ -52,6 +52,10 @@ CIRCLE_MIN_VERTICES: int = 15
 CORNER_ANGLE_THRESHOLD: float = 30.0
 # Max allowed sharp corners: circle=0, sector=1-3, rectangle=4, polygon=many.
 CIRCLE_MAX_SHARP_CORNERS: int = 3
+# Menor raio (m) que um círculo precisa ter pra virar pivô. Pivô real tem
+# 100 m+; abaixo disso é letra/número de texto do CAD ("O", "0", "8"),
+# símbolo de poste, marco etc. — que viravam dezenas de "Pivô N" amontoados.
+PIVO_RAIO_MINIMO_M: float = 50.0
 HEIGHT_REGEX = re.compile(r"[\s-]*(\d+)\s*(m|metros|м)\s*$", re.IGNORECASE)
 # KML de fazenda real fica na casa de poucos MB; 200MB já é folga de sobra.
 MAX_KML_UNCOMPRESSED_BYTES: int = 200 * 1024 * 1024
@@ -211,6 +215,22 @@ def _eh_forma_circular(coords_list: List[List[float]]) -> bool:
         return circularity >= 0.45
     except Exception:
         return False
+
+
+def _raio_equivalente_m(coords_list: List[List[float]]) -> float:
+    """Raio (m) de um círculo com a mesma área do contorno ([lat, lon])."""
+    if len(coords_list) < 3:
+        return 0.0
+    lat0 = mean(c[0] for c in coords_list)
+    m_lat = 111_320.0
+    m_lon = 111_320.0 * math.cos(math.radians(lat0))
+    try:
+        poly = Polygon([(c[1] * m_lon, c[0] * m_lat) for c in coords_list])
+        if not poly.is_valid:
+            poly = poly.buffer(0)
+        return math.sqrt(poly.area / math.pi)
+    except Exception:
+        return 0.0
 
 
 def _count_sharp_corners(coords_list: List[List[float]]) -> int:
@@ -983,6 +1003,9 @@ def parse_gis_file(
                     pontas_retas_map[nome_norm] = {"lat": lat, "lon": lon}
 
             elif geo_type in ["LineString", "Polygon"] and len(coords) >= 3:
+                if _raio_equivalente_m(coords) < PIVO_RAIO_MINIMO_M:
+                    # Pequeno demais pra ser pivô (texto de CAD, símbolo...).
+                    continue
                 is_circular = _eh_forma_circular(coords)
                 if not is_circular:
                     if geo_type == "Polygon":
