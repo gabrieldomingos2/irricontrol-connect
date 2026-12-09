@@ -220,7 +220,7 @@
       "location_found": "Standort gefunden und auf der Karte markiert.",
       "action_undone_move": "Verschiebung des Pivots \"{pivot_name}\" rückgängig gemacht.",
       "action_undone_delete": "Löschung des Pivots \"{pivot_name}\" rückgängig gemacht.",
-      "undo_restored": "\"{name}\" wiederhergestellt.",
+      "undo_restored": "\"{name}\" wiederhergestellt (Strg+Z).",
       "main_antenna_renamed": "Hauptantenne umbenannt in \"{name}\".",
       "repeater_renamed": "Repeater umbenannt in \"{name}\".",
       "template_unlocked": "Template Brazil V6 100dBm für diese Sitzung vorübergehend freigeschaltet.",

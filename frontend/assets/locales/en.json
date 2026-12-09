@@ -220,7 +220,7 @@
       "location_found": "Location found and marked on the map.",
       "action_undone_move": "Movement of pivot \"{pivot_name}\" undone.",
       "action_undone_delete": "Deletion of pivot \"{pivot_name}\" reverted.",
-      "undo_restored": "\"{name}\" restored.",
+      "undo_restored": "\"{name}\" restored (Ctrl+Z).",
       "main_antenna_renamed": "Main antenna renamed to \"{name}\".",
       "repeater_renamed": "Repeater renamed to \"{name}\".",
       "template_unlocked": "Template Brazil V6 100dBm temporarily unlocked for this session.",

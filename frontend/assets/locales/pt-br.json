@@ -220,7 +220,7 @@
       "location_found": "Localização encontrada e marcada no mapa.",
       "action_undone_move": "Movimentação do pivô \"{pivot_name}\" desfeita.",
       "action_undone_delete": "Exclusão do pivô \"{pivot_name}\" revertida.",
-      "undo_restored": "\"{name}\" restaurado.",
+      "undo_restored": "\"{name}\" restaurado (Ctrl+Z).",
       "main_antenna_renamed": "Antena principal renomeada para \"{name}\".",
       "repeater_renamed": "Repetidora renomeada para \"{name}\".",
       "template_unlocked": "Template Brazil V6 100dBm liberado nesta sessão.",

@@ -220,7 +220,7 @@
       "location_found": "Местоположение найдено и отмечено на карте.",
       "action_undone_move": "Перемещение пивота \"{pivot_name}\" отменено.",
       "action_undone_delete": "Удаление пивота \"{pivot_name}\" отменено.",
-      "undo_restored": "\"{name}\" восстановлен.",
+      "undo_restored": "\"{name}\" восстановлен (Ctrl+Z).",
       "main_antenna_renamed": "Основная антенна переименована в \"{name}\".",
       "repeater_renamed": "Ретранслятор переименован в \"{name}\".",
       "template_unlocked": "Шаблон Brazil V6 100dBm временно разблокирован для этой сессии.",

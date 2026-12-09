@@ -3054,7 +3054,10 @@ body.ep-resizing, body.ep-resizing * { cursor: ns-resize !important; user-select
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px 14px 4px;
+    /* linha embaixo do nome do arquivo, separando das pastas */
+    margin: 0 14px;
+    padding: 8px 0 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     font-size: 15px;
     font-weight: 700;
     color: #fff;
@@ -3089,7 +3092,15 @@ body.ep-resizing, body.ep-resizing * { cursor: ns-resize !important; user-select
   }
 
   .pt-row--group { padding-left: 4px; }
-  .pt-children { padding-left: 28px; }
+  /* Equipamentos começam embaixo do NOME da pasta (antes: embaixo do checkbox). */
+  .pt-children { padding-left: 51px; }
+
+  /* Linha fininha entre as pastas (Pivôs / Irripumps / SPOTi / Repetidoras). */
+  .pt-group { padding-bottom: 6px; }
+  .pt-group + .pt-group {
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding-top: 6px;
+  }
 
   .pt-row--item { cursor: pointer; }
   .pt-row--item:hover { background: rgba(255, 255, 255, 0.08); }
