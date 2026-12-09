@@ -781,18 +781,26 @@ html.theme-skin .cov-foot,
 html.theme-skin .cov-item:not(.has-out) .cov-no { color: var(--sk-muted) !important; }
 html.theme-skin .cov-item.has-out .cov-no { color: var(--sk-danger) !important; }
 html.theme-skin .cov-item.is-idle .cov-ok { color: var(--sk-faint) !important; }
-html.theme-skin #sidebar-export .sidebar-report-btn:not(:disabled) { background: var(--sk-btn) !important; color: var(--sk-on-accent) !important; }
-html.theme-skin #sidebar-export .sidebar-report-btn:not(:disabled):hover { background: var(--sk-btn-hover) !important; }
-html.theme-skin #sidebar-export .sidebar-report-btn:disabled { background: var(--sk-subtle) !important; color: var(--sk-muted) !important; }
 
 
 /* Bloqueado = mesmo visual do KMZ bloqueado (Executar simulação e Relatório) */
 html.theme-skin #sidebar-left #painel-repetidora.rep-locked #confirmar-repetidora,
 html.theme-skin #sidebar-left #painel-repetidora #confirmar-repetidora:disabled,
-html.theme-skin #sidebar-export .sidebar-report-btn:disabled {
+html.theme-skin #sidebar-left #sidebar-export .sidebar-button:disabled {
   background: var(--sk-bg) !important;
   border: 1px solid var(--sk-field-border) !important;
   color: var(--sk-text-2) !important;
   opacity: 0.5 !important;
   box-shadow: none !important;
+}
+
+/* Exportar liberado (tema claro): verde igual ao Executar simulação */
+html.theme-skin #sidebar-left #sidebar-export .sidebar-button:not(:disabled) {
+  background: var(--sk-btn) !important;
+  color: var(--sk-on-accent) !important;
+  border: none !important;
+}
+html.theme-skin #sidebar-left #sidebar-export .sidebar-button:not(:disabled):hover {
+  background: var(--sk-btn-hover) !important;
+  color: var(--sk-on-accent) !important;
 }
