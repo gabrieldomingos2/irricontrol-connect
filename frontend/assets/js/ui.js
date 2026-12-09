@@ -304,6 +304,8 @@ function atualizarPainelDados() {
   preencherCobertura("cov-bombas", irripumps.length, bombasSemSinal, simulated);
   const totalSpotisEl = document.getElementById("total-spotis-value");
   totalSpotisEl && (totalSpotisEl.textContent = spotis.length);
+  // Cada bloco só aparece se tiver pelo menos um desenhado no mapa.
+  document.getElementById("cov-bombas")?.classList.toggle("hidden", irripumps.length === 0);
   document.getElementById("cov-spotis")?.classList.toggle("hidden", spotis.length === 0);
   preencherCobertura("cov-spotis", spotis.length, spotisSemSinal, simulated);
 
