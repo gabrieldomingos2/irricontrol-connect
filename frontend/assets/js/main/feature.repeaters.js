@@ -18,6 +18,7 @@ async function handleDeleteMainStudy() {
   if (!AppState.antenaGlobal) return;
 
   const originalCandidate = AppState.currentProcessedKmzData?.antenas.find((a) => a.lat === AppState.antenaGlobal.lat && a.lon === AppState.antenaGlobal.lon);
+  typeof registrarExclusao == "function" && registrarExclusao(snapshotPrincipal()); // Ctrl+Z
 
   AppState.marcadorAntena && map.removeLayer(AppState.marcadorAntena);
   AppState.antenaGlobal.overlay && map.removeLayer(AppState.antenaGlobal.overlay);

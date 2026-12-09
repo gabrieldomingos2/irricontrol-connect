@@ -252,6 +252,7 @@ function drawPivos(pivots, useEditedPositions = false) {
       L.DomEvent.stop(event);
       if (AppState.modoEdicaoPivos || !await showCustomConfirm(t("messages.confirm.remove_pivot", { name: pivot.nome }))) return;
 
+      typeof registrarExclusao == "function" && registrarExclusao(snapshotPivo(pivot.nome)); // Ctrl+Z
       const cicloName = `Ciclo ${pivot.nome}`;
       AppState.lastPivosDataDrawn = AppState.lastPivosDataDrawn.filter((p) => p.nome !== pivot.nome);
       AppState.ciclosGlobais = (AppState.ciclosGlobais || []).filter((c) => c.nome_original_circulo !== cicloName);
@@ -324,6 +325,7 @@ function drawBombas(bombas) {
       L.DomEvent.stop(event);
       const spoti = isSpoti({ nome: bombaName });
       if (!await showCustomConfirm(t(spoti ? "messages.confirm.remove_spoti" : "messages.confirm.remove_irripump", { name: bombaName }))) return;
+      typeof registrarExclusao == "function" && registrarExclusao(snapshotBomba(bomba)); // Ctrl+Z
 
       map.removeLayer(marker);
       const label = AppState.marcadoresLegenda.find((l) => l.getLatLng().equals(marker.getLatLng()) && l.options.labelType === "bomba" && l.options.icon.options.html.includes(bombaName));
@@ -335,6 +337,7 @@ function drawBombas(bombas) {
       AppState.lastBombasDataDrawn = AppState.lastBombasDataDrawn.filter((b) => !(b.lat === bomba.lat && b.lon === bomba.lon));
       drawBombas(AppState.lastBombasDataDrawn);
       typeof atualizarPainelDados == "function" && atualizarPainelDados();
+      typeof renderProjectTree == "function" && renderProjectTree();
       typeof reavaliarPivosViaAPI == "function" && reavaliarPivosViaAPI();
       typeof mostrarMensagem == "function" && mostrarMensagem(t(spoti ? "messages.success.spoti_removed" : "messages.success.irripump_removed", { name: bombaName }), "sucesso");
     });
@@ -480,6 +483,7 @@ function addRepetidoraNoPainel(repeater) {
   });
 
   item.querySelector('[data-action="remover"]')?.addEventListener("click", () => {
+    typeof registrarExclusao == "function" && registrarExclusao(snapshotRepetidora(repeater)); // Ctrl+Z
     repeater.marker && map.removeLayer(repeater.marker);
     repeater.overlay && map.removeLayer(repeater.overlay);
     repeater.label && map.removeLayer(repeater.label);

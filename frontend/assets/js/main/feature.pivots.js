@@ -872,6 +872,8 @@ function disablePivoEditingMode() {
   drawPivos(AppState.lastPivosDataDrawn, false);
   mostrarMensagem(t("messages.info.positions_updated_resimulate"), "sucesso");
 
+  // Pivôs excluídos durante a edição continuam desfazíveis com Ctrl+Z.
+  typeof transferirExclusoesDaEdicao == "function" && transferirExclusoesDaEdicao();
   AppState.historyStack = [];
 
   const undoBtn = document.getElementById("desfazer-edicao");

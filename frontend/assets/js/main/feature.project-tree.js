@@ -853,6 +853,7 @@ async function ptDeletePivot(name) {
   if (ptBlockedInEditMode()) return;
   if (!await showCustomConfirm(t("messages.confirm.remove_pivot", { name }))) return;
 
+  typeof registrarExclusao == "function" && registrarExclusao(snapshotPivo(name)); // Ctrl+Z
   const cicloName = `Ciclo ${name}`;
   AppState.lastPivosDataDrawn = (AppState.lastPivosDataDrawn || []).filter((p) => p.nome !== name);
   AppState.ciclosGlobais = (AppState.ciclosGlobais || []).filter((c) => c.nome_original_circulo !== cicloName);

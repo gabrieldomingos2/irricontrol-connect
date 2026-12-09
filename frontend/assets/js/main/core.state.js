@@ -43,6 +43,7 @@ const AppState = {
   marcadoresBombas: [],
   posicoesEditadas: {},
   overlaysVisiveis: [],
+  pilhaExclusoes: [], // itens excluídos, pra desfazer com Ctrl+Z (feature.undo.js)
   linhasDiagnostico: [],
   marcadoresBloqueio: [],
 
@@ -65,6 +66,7 @@ const AppState = {
     this.modoDesenhoPivoPacman = false;
     this.modoDesenhoIrripump = false;
     this.desenhoBombaTipo = "irripump";
+    this.pilhaExclusoes = [];
     this.pontoRaioTemporario = null;
     this.distanciasPivosVisiveis = false;
     this.legendasAtivas = true;
