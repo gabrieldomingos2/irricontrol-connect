@@ -541,6 +541,9 @@ html.theme-skin .pt-badge { background: var(--sk-subtle) !important; color: var(
 html.theme-skin .pt-badge--out { background: var(--sk-danger-bg) !important; color: var(--sk-danger) !important; }
 
 html.theme-skin .pt-header { border-bottom-color: var(--sk-border) !important; }
+/* Linhas que separam o arquivo e as pastas (no escuro padrão são brancas 10%). */
+html.theme-skin .pt-file { border-bottom-color: var(--sk-border) !important; }
+html.theme-skin .pt-group + .pt-group { border-top-color: var(--sk-border) !important; }
 html.theme-skin .pt-header-icon,
 html.theme-skin .pt-file svg { color: var(--sk-accent) !important; }
 html.theme-skin .pt-title,
