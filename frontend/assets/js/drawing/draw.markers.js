@@ -322,7 +322,8 @@ function drawBombas(bombas) {
 
     marker.on("contextmenu", async (event) => {
       L.DomEvent.stop(event);
-      if (!await showCustomConfirm(t("messages.confirm.remove_irripump", { name: bombaName }))) return;
+      const spoti = isSpoti({ nome: bombaName });
+      if (!await showCustomConfirm(t(spoti ? "messages.confirm.remove_spoti" : "messages.confirm.remove_irripump", { name: bombaName }))) return;
 
       map.removeLayer(marker);
       const label = AppState.marcadoresLegenda.find((l) => l.getLatLng().equals(marker.getLatLng()) && l.options.labelType === "bomba" && l.options.icon.options.html.includes(bombaName));
@@ -335,7 +336,7 @@ function drawBombas(bombas) {
       drawBombas(AppState.lastBombasDataDrawn);
       typeof atualizarPainelDados == "function" && atualizarPainelDados();
       typeof reavaliarPivosViaAPI == "function" && reavaliarPivosViaAPI();
-      typeof mostrarMensagem == "function" && mostrarMensagem(t("messages.success.irripump_removed", { name: bombaName }), "sucesso");
+      typeof mostrarMensagem == "function" && mostrarMensagem(t(spoti ? "messages.success.spoti_removed" : "messages.success.irripump_removed", { name: bombaName }), "sucesso");
     });
 
     let labelHtml = escapeHtml(bombaName);

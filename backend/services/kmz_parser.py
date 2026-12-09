@@ -56,6 +56,10 @@ CIRCLE_MAX_SHARP_CORNERS: int = 3
 # 100 m+; abaixo disso é letra/número de texto do CAD ("O", "0", "8"),
 # símbolo de poste, marco etc. — que viravam dezenas de "Pivô N" amontoados.
 PIVO_RAIO_MINIMO_M: float = 50.0
+# SPOTi: entra como bomba (mesmo cálculo de sinal), mas com nome próprio.
+# Pega "SPOTi 1", "spoti", "SPOT-i 02"... (nome já normalizado: sem hífen).
+SPOTI_NAME = "SPOTi"
+SPOTI_REGEX = re.compile(r"spot\s*i(?![a-z])", re.IGNORECASE)
 HEIGHT_REGEX = re.compile(r"[\s-]*(\d+)\s*(m|metros|м)\s*$", re.IGNORECASE)
 # KML de fazenda real fica na casa de poucos MB; 200MB já é folga de sobra.
 MAX_KML_UNCOMPRESSED_BYTES: int = 200 * 1024 * 1024
@@ -270,6 +274,36 @@ def _tornar_nomes_unicos(pivos: List["PivoData"]) -> None:
             logger.info("  -> Nome de pivô repetido: '%s' renomeado para '%s'.", base, nome)
             pivo["nome"] = nome
         usados.add(normalizar_nome(nome))
+
+
+def _nomear_bombas(bombas: List[Dict], nome_irripump: str) -> None:
+    """
+    Dá nome às bombas: "SPOTi NN" pra quem tinha SPOTi no nome, "Irripump NN"
+    pro resto. Cada tipo tem a própria numeração. O número do nome original é
+    mantido quando dá ("SPOTi 3" -> "SPOTi 03"); senão pega o próximo livre.
+    (Antes todas viravam só "Irripump", sem número.)
+    """
+    for spoti in (True, False):
+        base = SPOTI_NAME if spoti else nome_irripump
+        grupo = [b for b in bombas if bool(b.get("_spoti")) == spoti]
+        usados: set[int] = set()
+        sem_numero = []
+        for b in grupo:
+            n = b.get("_num")
+            if n and n not in usados:
+                usados.add(n)
+                b["nome"] = f"{base} {n:02d}"
+            else:
+                sem_numero.append(b)
+        proximo = 1
+        for b in sem_numero:
+            while proximo in usados:
+                proximo += 1
+            usados.add(proximo)
+            b["nome"] = f"{base} {proximo:02d}"
+    for b in bombas:
+        b.pop("_spoti", None)
+        b.pop("_num", None)
 
 
 def gerar_nome_pivo_sequencial_unico(
@@ -973,7 +1007,12 @@ def parse_gis_file(
                     or pivot_num_regex.search(nome_original)
                     or pivot_pc_regex.match(nome_original.strip())
                 )
-                eh_bomba = bool(any(kw in nome_norm for kw in bomba_kws) or bomba_name_regex.search(nome_original))
+                eh_spoti = bool(SPOTI_REGEX.search(nome_norm))
+                eh_bomba = bool(
+                    eh_spoti
+                    or any(kw in nome_norm for kw in bomba_kws)
+                    or bomba_name_regex.search(nome_original)
+                )
                 antena_forte = any(kw in nome_norm for kw in antena_fortes)
                 antena_fraca = any(kw in nome_norm for kw in antena_kws)
 
@@ -997,8 +1036,13 @@ def parse_gis_file(
                         "type": "pivo", "tipo": None, "coordenadas": None,
                     })
                 elif eh_bomba:
-                    final_bomba_name = t("entity_names.irripump")
-                    bombas_list.append({"nome": final_bomba_name, "lat": lat, "lon": lon, "type": "bomba"})
+                    # Nome definitivo ("Irripump 01" / "SPOTi 01") é dado depois
+                    # do loop, com numeração separada por tipo.
+                    num_match = re.search(r"(\d+)", nome_original)
+                    bombas_list.append({
+                        "nome": "", "lat": lat, "lon": lon, "type": "bomba",
+                        "_spoti": eh_spoti, "_num": int(num_match.group(1)) if num_match else None,
+                    })
                 elif any(kw in nome_norm for kw in PONTA_RETA_KEYWORDS):
                     pontas_retas_map[nome_norm] = {"lat": lat, "lon": lon}
 
@@ -1041,6 +1085,7 @@ def parse_gis_file(
         ciclos_list = _deduplicate_concentric_shapes(ciclos_list)
 
         _tornar_nomes_unicos(pivos_de_pontos_list)
+        _nomear_bombas(bombas_list, t("entity_names.irripump"))
 
         nome_base_pivo_traduzido = t("entity_names.pivot")
         pivos_finais_list = _consolidate_pivos(

@@ -15,6 +15,30 @@ function escapeHtml(value) {
 }
 
 const TORRE_ICON_PATH = "assets/images/cloudrf.png";
+
+// SPOTi: é uma bomba (mesmo ícone, mesmo cálculo de sinal); só muda o nome.
+// O tipo sai do nome ("SPOTi 01"), então renomear na árvore também troca o tipo.
+const SPOTI_NAME = "SPOTi";
+function isSpoti(bomba) {
+  return /spot\s*-?\s*i(?![a-z])/i.test(String(bomba?.nome || ""));
+}
+
+// Próximo nome livre do tipo: "SPOTi 03", "Irripump 02"... cada tipo com a
+// sua numeração (antes usava o total de bombas + 1 e repetia número).
+function nextBombaName(spoti) {
+  const base = spoti ? SPOTI_NAME : t("entity_names.irripump");
+  const usados = new Set();
+  (AppState.lastBombasDataDrawn || []).forEach((b) => {
+    if (isSpoti(b) !== spoti) return;
+    const m = String(b.nome || "").match(/(\d+)\s*$/);
+    m && usados.add(Number(m[1]));
+  });
+  let n = 1;
+  while (usados.has(n)) n++;
+  return `${base} ${String(n).padStart(2, "0")}`;
+}
+window.isSpoti = isSpoti;
+window.nextBombaName = nextBombaName;
 const BOMBA_ICON_AZUL_PATH = "assets/images/irripump.svg";
 const BOMBA_ICON_VERMELHO_PATH = "assets/images/irripump-red.svg";
 const ATTENTION_ICON_PATH = "assets/images/attention-icon-original.svg";

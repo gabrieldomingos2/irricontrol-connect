@@ -150,7 +150,8 @@ function setupMainActionListeners() {
     }
   });
   document.getElementById("btn-draw-pivot-pacman")?.addEventListener("click", toggleModoDesenhoPivoPacman);
-  document.getElementById("btn-draw-irripump")?.addEventListener("click", toggleModoDesenhoIrripump);
+  document.getElementById("btn-draw-irripump")?.addEventListener("click", () => toggleModoDesenhoIrripump("irripump"));
+  document.getElementById("btn-draw-spoti")?.addEventListener("click", () => toggleModoDesenhoIrripump("spoti"));
   document.getElementById("btn-mover-pivo-sem-circulo")?.addEventListener("click", toggleModoMoverPivoSemCirculo);
   document.getElementById("btn-toggle-delete-pivo")?.addEventListener("click", toggleModoExcluirPivo);
   document.getElementById("btn-screenshot-mode")?.addEventListener("click", toggleScreenshotMode);
@@ -414,7 +415,7 @@ async function handleResetClick(notify = true, { forUpload = false } = {}) {
   // Carregando KMZ: o /kmz/processar já cria o job; não precisa de sessão vazia.
   forUpload || await startNewSession();
 
-  ["btn-buscar-locais-repetidora", "btn-visada", "toggle-legenda", "toggle-antenas-legendas", "toggle-distancias-pivos", "btn-draw-pivot", "btn-draw-pivot-setorial", "btn-draw-pivot-pacman", "btn-draw-irripump", "editar-pivos", "btn-mover-pivo-sem-circulo", "btn-toggle-delete-pivo", "desfazer-edicao"].forEach((id) => {
+  ["btn-buscar-locais-repetidora", "btn-visada", "toggle-legenda", "toggle-antenas-legendas", "toggle-distancias-pivos", "btn-draw-pivot", "btn-draw-pivot-setorial", "btn-draw-pivot-pacman", "btn-draw-irripump", "btn-draw-spoti", "editar-pivos", "btn-mover-pivo-sem-circulo", "btn-toggle-delete-pivo", "desfazer-edicao"].forEach((id) => {
     const el = document.getElementById(id);
     el && el.classList.remove("glass-button-active");
   });

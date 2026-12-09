@@ -284,7 +284,11 @@ function atualizarPainelDados() {
   // Mesmo critério da árvore do projeto: simulou se tem central ou repetidora.
   const simulated = !!AppState.antenaGlobal || (AppState.repetidoras || []).length > 0;
   const pivosSemSinal = pivos.filter((p) => p?.fora).length;
-  const bombasSemSinal = bombas.filter((b) => b?.fora !== false).length;
+  // SPOTi conta separado (o tipo vem do nome: "SPOTi 01").
+  const spotis = bombas.filter((b) => isSpoti(b));
+  const irripumps = bombas.filter((b) => !isSpoti(b));
+  const bombasSemSinal = irripumps.filter((b) => b?.fora !== false).length;
+  const spotisSemSinal = spotis.filter((b) => b?.fora !== false).length;
 
   // Antes da primeira simulação AppState.templateSelecionado ainda está
   // vazio; mostra o que está escolhido no select (o padrão já vem marcado).
@@ -295,9 +299,13 @@ function atualizarPainelDados() {
   const totalPivosEl = document.getElementById("total-pivos");
   const totalBombasValueEl = document.getElementById("total-bombas-value");
   totalPivosEl && (totalPivosEl.textContent = pivos.length);
-  totalBombasValueEl && (totalBombasValueEl.textContent = bombas.length);
+  totalBombasValueEl && (totalBombasValueEl.textContent = irripumps.length);
   preencherCobertura("cov-pivos", pivos.length, pivosSemSinal, simulated);
-  preencherCobertura("cov-bombas", bombas.length, bombasSemSinal, simulated);
+  preencherCobertura("cov-bombas", irripumps.length, bombasSemSinal, simulated);
+  const totalSpotisEl = document.getElementById("total-spotis-value");
+  totalSpotisEl && (totalSpotisEl.textContent = spotis.length);
+  document.getElementById("cov-spotis")?.classList.toggle("hidden", spotis.length === 0);
+  preencherCobertura("cov-spotis", spotis.length, spotisSemSinal, simulated);
 
   // Rede de rádio: toda repetidora conta como repetidora (inclusive a 1ª
   // simulada). Só vira central se o usuário escolher "Central" no menu.

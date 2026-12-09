@@ -72,15 +72,19 @@ function ptGetGroups() {
     hidden: ProjectTree.hiddenPivots.has(p.nome)
   }));
 
-  const bombas = (AppState.lastBombasDataDrawn || []).map((b, i) => ({
+  // key = índice em lastBombasDataDrawn (global), nas duas pastas.
+  const todasBombas = (AppState.lastBombasDataDrawn || []).map((b, i) => ({
     kind: "bomba",
     key: String(i),
     name: ptBombaName(b, i),
     lat: b.lat,
     lon: b.lon,
     fora: b.fora !== false,
-    hidden: ProjectTree.hiddenBombas.has(ptBombaKey(b))
+    hidden: ProjectTree.hiddenBombas.has(ptBombaKey(b)),
+    spoti: isSpoti(b)
   }));
+  const bombas = todasBombas.filter((b) => !b.spoti);
+  const spotis = todasBombas.filter((b) => b.spoti);
 
   // A 1ª simulada (antenaGlobal) é repetidora por padrão; só vai pra pasta
   // "Central" se o tipo escolhido for Central / Central + Repetidora.
@@ -136,6 +140,7 @@ function ptGetGroups() {
   return ptApplyGroupOrder([
     { id: "pivots", label: ptT("group_pivots"), items: pivots, visibility: "map" },
     { id: "bombas", label: ptT("group_irripumps"), items: bombas, visibility: "map" },
+    { id: "spotis", label: ptT("group_spotis"), items: spotis, visibility: "map" },
     { id: "central", label: ptT("group_central"), items: central, visibility: "coverage" },
     { id: "repeaters", label: ptT("group_repeaters"), items: repeaters, visibility: "coverage" },
     { id: "towers", label: ptT("group_towers"), items: towers, visibility: "map" }
@@ -419,7 +424,7 @@ function ptMoveItem(groupId, fromKey, targetKey, after) {
     if (!ptReorderArray(arr, idx(fromKey), idx(targetKey), after)) return;
     kmz?.pivos && ptSyncOrder(kmz.pivos, arr, (a, b) => a.nome === b.nome);
     ptRedrawPivots();
-  } else if (groupId === "bombas") {
+  } else if (groupId === "bombas" || groupId === "spotis") {
     const arr = AppState.lastBombasDataDrawn || [];
     const from = Number(fromKey), to = Number(targetKey);
     if (!arr[from] || !arr[to]) return;
@@ -537,8 +542,9 @@ function ptMoveByKeyboard(row, direction) {
   const { kind, group } = row.dataset;
   let key = row.dataset.key;
   ptMoveItem(group, key, target.dataset.key, direction > 0);
-  // Irripumps são indexados pela posição: o índice muda junto.
-  group === "bombas" && (key = String(Number(key) + direction));
+  // Irripumps/SPOTi são indexados pela posição no array: o item movido fica
+  // com o índice do vizinho (que, numa pasta só de SPOTi, nem sempre é ±1).
+  (group === "bombas" || group === "spotis") && (key = target.dataset.key);
   document.querySelector(`#pt-list .pt-row--item[data-kind="${kind}"][data-key="${CSS.escape(key)}"]`)?.focus();
   return true;
 }
@@ -643,6 +649,8 @@ function renameBomba(index, rawNewName) {
   bomba.nome = newName;
 
   drawBombas(bombas);
+  // Renomear pra/de "SPOTi ..." muda a pasta e a contagem do painel.
+  typeof atualizarPainelDados == "function" && atualizarPainelDados();
   mostrarMensagem(ptT("renamed", { old: oldName, name: newName }), "sucesso");
   return true;
 }
@@ -811,10 +819,9 @@ function ptToggleGroupVisibility(groupId, visible) {
     return;
   }
 
-  if (groupId === "bombas") {
-    visible
-      ? ProjectTree.hiddenBombas.clear()
-      : (AppState.lastBombasDataDrawn || []).forEach((b) => ProjectTree.hiddenBombas.add(ptBombaKey(b)));
+  if (groupId === "bombas" || groupId === "spotis") {
+    const daPasta = (AppState.lastBombasDataDrawn || []).filter((b) => isSpoti(b) === (groupId === "spotis"));
+    daPasta.forEach((b) => (visible ? ProjectTree.hiddenBombas.delete(ptBombaKey(b)) : ProjectTree.hiddenBombas.add(ptBombaKey(b))));
     applyBombaVisibility();
     renderProjectTree();
     return;
@@ -1109,4 +1116,4 @@ function ptWrapGlobal(name, after) {
 })();
 
 window.renamePivot = renamePivot;
-window.setProjectTreeOpen = setProjectTreeOpen;
+window.setProjectTreeOpen = setProjectTreeOpen;

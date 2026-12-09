@@ -13,6 +13,7 @@ const AppState = {
   modoDesenhoPivoSetorial: false,
   modoDesenhoPivoPacman: false,
   modoDesenhoIrripump: false,
+  desenhoBombaTipo: "irripump", // "irripump" | "spoti" (qual nome o modo de bomba cria)
   modoMoverPivoSemCirculo: false,
   modoExcluirPivo: false,
   pontoRaioTemporario: null,
@@ -63,6 +64,7 @@ const AppState = {
     this.modoDesenhoPivoSetorial = false;
     this.modoDesenhoPivoPacman = false;
     this.modoDesenhoIrripump = false;
+    this.desenhoBombaTipo = "irripump";
     this.pontoRaioTemporario = null;
     this.distanciasPivosVisiveis = false;
     this.legendasAtivas = true;

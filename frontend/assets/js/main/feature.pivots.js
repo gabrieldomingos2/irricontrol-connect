@@ -158,8 +158,8 @@ async function handleIrripumpDrawClick(event) {
 
   mostrarLoader(true);
   try {
-    const nextNumber = AppState.lastBombasDataDrawn.length + 1;
-    const name = `${t("entity_names.irripump")} ${String(nextNumber).padStart(2, "0")}`;
+    const spoti = AppState.desenhoBombaTipo === "spoti";
+    const name = nextBombaName(spoti);
     const bomba = {
       nome: name,
       lat: event.latlng.lat,
@@ -171,9 +171,10 @@ async function handleIrripumpDrawClick(event) {
     drawBombas(AppState.lastBombasDataDrawn);
     atualizarPainelDados();
     await reavaliarPivosViaAPI();
-    mostrarMensagem(t("messages.success.irripump_created", { name }), "sucesso");
+    typeof renderProjectTree == "function" && renderProjectTree();
+    mostrarMensagem(t(spoti ? "messages.success.spoti_created" : "messages.success.irripump_created", { name }), "sucesso");
     setTimeout(() => {
-      AppState.modoDesenhoIrripump && mostrarMensagem(t("messages.info.draw_irripump_still_active"), "info");
+      AppState.modoDesenhoIrripump && mostrarMensagem(t(AppState.desenhoBombaTipo === "spoti" ? "messages.info.draw_spoti_still_active" : "messages.info.draw_irripump_still_active"), "info");
     }, 2500);
   } catch (err) {
     console.error("Falha ao criar o Irripump:", err);
@@ -1245,18 +1246,28 @@ async function handlePacmanPivotDrawClick(event) {
   }
 }
 
-function toggleModoDesenhoIrripump() {
-  const activating = !AppState.modoDesenhoIrripump;
-  activating && deactivateAllModes();
+// Mesmo modo de desenho pra Irripump e SPOTi; AppState.desenhoBombaTipo diz
+// qual nome o clique cria. tipo: "irripump" | "spoti". Chamada sem tipo
+// (deactivateAllModes, Esc...) só desliga. Clique no outro botão com o modo
+// ligado troca o tipo sem desligar.
+function toggleModoDesenhoIrripump(tipoArg) {
+  const tipo = typeof tipoArg === "string" ? tipoArg : (tipoArg instanceof Event ? "irripump" : null);
+  const atual = AppState.desenhoBombaTipo || "irripump";
+  const trocando = AppState.modoDesenhoIrripump && tipo && tipo !== atual;
+  const activating = trocando || !AppState.modoDesenhoIrripump;
+  activating && !trocando && deactivateAllModes();
   AppState.modoDesenhoIrripump = activating;
+  activating && (AppState.desenhoBombaTipo = tipo || "irripump");
+  const spoti = AppState.desenhoBombaTipo === "spoti";
 
-  document.getElementById("btn-draw-irripump")?.classList.toggle("glass-button-active", AppState.modoDesenhoIrripump);
+  document.getElementById("btn-draw-irripump")?.classList.toggle("glass-button-active", activating && !spoti);
+  document.getElementById("btn-draw-spoti")?.classList.toggle("glass-button-active", activating && spoti);
 
   if (activating) {
     map.getContainer().style.cursor = "crosshair";
-    mostrarMensagem(t("messages.info.draw_irripump_step1"), "info");
+    mostrarMensagem(t(spoti ? "messages.info.draw_spoti_step1" : "messages.info.draw_irripump_step1"), "info");
   } else {
     map.getContainer().style.cursor = "";
-    mostrarMensagem(t("messages.info.draw_irripump_off"), "sucesso");
+    mostrarMensagem(t(spoti ? "messages.info.draw_spoti_off" : "messages.info.draw_irripump_off"), "sucesso");
   }
 }
