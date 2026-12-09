@@ -641,14 +641,35 @@
     wrap.hidden = false;
   }
 
+  // Termos e Privacidade: viram link se a URL estiver em assets/js/config.js
+  function setupLegalLinks() {
+    [["#login-terms-link", window.TERMS_URL], ["#login-privacy-link", window.PRIVACY_URL]].forEach(([sel, raw]) => {
+      const link = qs(sel);
+      const url = (raw || "").trim();
+      if (!link || !url) return;
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.classList.add("login-legal-link");
+    });
+  }
+
   function init() {
+    setupLegalLinks();
     setupForgotPassword();
     setupPasswordToggle();
     setupLoginForm();
     setupLoginLangDropdown();
     setupParticles();
     loadLoginVersion();
-    logoutBtn?.addEventListener("click", () => logout());
+    logoutBtn?.addEventListener("click", async () => {
+      // Pede confirmação se tiver estudo na tela (ele não fica salvo)
+      if (typeof window.hasStudyContent == "function" && window.hasStudyContent() && typeof window.showCustomConfirm == "function") {
+        const ok = await window.showCustomConfirm(translate("messages.confirm.logout_study", "Você tem um estudo aberto que não fica salvo. Exporte o KMZ antes de sair. Sair mesmo assim?"));
+        if (!ok) return;
+      }
+      logout();
+    });
 
     const existingToken = getToken();
     existingToken && scheduleSessionExpiry(existingToken) ? hideLogin() : showLogin();

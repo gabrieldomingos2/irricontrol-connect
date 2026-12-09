@@ -7,4 +7,9 @@
   // (evita link quebrado). Coloque aqui a página de recuperação de senha
   // quando ela existir, ex.: "https://.../user/password-recovery".
   window.PASSWORD_RECOVERY_URL = "";
+
+  // Links "Termos e Condições" e "Política de Privacidade" do login.
+  // Vazio = fica como texto normal. Preencha com as URLs oficiais.
+  window.TERMS_URL = "";
+  window.PRIVACY_URL = "";
 })();

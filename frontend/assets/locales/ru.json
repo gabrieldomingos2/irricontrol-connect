@@ -6,7 +6,7 @@
       "site_irricontrol": "Сайт Irricontrol",
       "site_bauer": "Сайт Bauer"
     },
-  "themes": {
+    "themes": {
       "system": "Системная (авто)",
       "dark": "Тёмная",
       "graphite": "Графит",
@@ -14,7 +14,7 @@
       "light": "Светлая",
       "sand": "Песочная",
       "field": "Яркое солнце (высокий контраст)"
-  },
+    },
     "titles": {
       "main": "Irricontrol: Симулятор Сигнала",
       "data_panel": "Панель Данных",
@@ -115,7 +115,8 @@
       "terms_and": "и",
       "privacy_link": "Политику конфиденциальности",
       "secure_access": "Безопасный доступ",
-      "template_info": "Шаблон:"
+      "template_info": "Шаблон:",
+      "coverage_opacity": "Прозрачность покрытия"
     },
     "languages": {
       "pt_br": "Португальский (Бразилия)",
@@ -144,16 +145,16 @@
       "login": "Войти",
       "login_loading": "Выполняется вход...",
       "login_success": "Доступ разрешен ✔"
-        },
-        "chart_labels": {
-            "terrain": "Местность",
-            "line_of_sight": "Линия прямой видимости",
-            "elevation_m": "Высота (м)",
-            "distance_m": "Расстояние по курсу (м)",
-            "receiver_elevation_m": "Высота приёмника (м)",
-            "tower_elevation_m": "Высота башни (м)"
-        }
     },
+    "chart_labels": {
+      "terrain": "Местность",
+      "line_of_sight": "Линия прямой видимости",
+      "elevation_m": "Высота (м)",
+      "distance_m": "Расстояние по курсу (м)",
+      "receiver_elevation_m": "Высота приёмника (м)",
+      "tower_elevation_m": "Высота башни (м)"
+    }
+  },
   "tooltips": {
     "out_of_signal": "Нет Сигнала",
     "in_signal": "Есть Сигнал",
@@ -214,26 +215,26 @@
       "template_locked": "Шаблон Brazil V6 100dBm снова заблокирован."
     },
     "errors": {
-        "session_expired": "Сессия истекла. Войдите снова.",
-        "auth_generic": "Ошибка аутентификации.",
-        "login_fill_fields": "Заполните имя пользователя и пароль.",
-        "invalid_password_status": "Ошибка {status}: неверный пароль.",
-        "login_token_missing": "Ошибка входа: токен отсутствует.",
-        "login_fail_generic": "Не удалось выполнить вход.",
-        "unknown_error": "Неизвестная ошибка",
-        "server_communication": "Ошибка связи с сервером",
-        "http_error_status": "Ошибка {status}: {message}",
-        "request_timeout": "Истекло время ожидания запроса.",
-        "start_session_fail": "Не удалось начать новую сессию: {error}",
-        "cloudrf_credentials_invalid": "Ошибка симуляции: отсутствуют или неверны учетные данные CloudRF (проверьте CLOUDRF_API_KEY на бэкенде).",
-        "unexpected_template_format": "Неожиданный формат при загрузке шаблонов",
-        "template_fetch_fail": "Не удалось получить шаблоны: {error}",
-        "elevation_profile_fail": "Ошибка диагностики видимости: {error}",
-        "kmz_export_fail": "Не удалось экспортировать KMZ: {error}",
-        "pivot_generation_fail": "Не удалось создать пивот: {error}",
-        "network_optimization_fail": "Не удалось оптимизировать сеть: {error}",
-        "bundle_export_fail": "Не удалось экспортировать отчет: {error}",
-        "missing_job_id": "В ответе сервера отсутствует идентификатор задания.",
+      "session_expired": "Сессия истекла. Войдите снова.",
+      "auth_generic": "Ошибка аутентификации.",
+      "login_fill_fields": "Заполните имя пользователя и пароль.",
+      "invalid_password_status": "Ошибка {status}: неверный пароль.",
+      "login_token_missing": "Ошибка входа: токен отсутствует.",
+      "login_fail_generic": "Не удалось выполнить вход.",
+      "unknown_error": "Неизвестная ошибка",
+      "server_communication": "Ошибка связи с сервером",
+      "http_error_status": "Ошибка {status}: {message}",
+      "request_timeout": "Истекло время ожидания запроса.",
+      "start_session_fail": "Не удалось начать новую сессию: {error}",
+      "cloudrf_credentials_invalid": "Ошибка симуляции: отсутствуют или неверны учетные данные CloudRF (проверьте CLOUDRF_API_KEY на бэкенде).",
+      "unexpected_template_format": "Неожиданный формат при загрузке шаблонов",
+      "template_fetch_fail": "Не удалось получить шаблоны: {error}",
+      "elevation_profile_fail": "Ошибка диагностики видимости: {error}",
+      "kmz_export_fail": "Не удалось экспортировать KMZ: {error}",
+      "pivot_generation_fail": "Не удалось создать пивот: {error}",
+      "network_optimization_fail": "Не удалось оптимизировать сеть: {error}",
+      "bundle_export_fail": "Не удалось экспортировать отчет: {error}",
+      "missing_job_id": "В ответе сервера отсутствует идентификатор задания.",
       "session_start_fail": "Критическая ошибка при запуске новой сессии. Пожалуйста, перезагрузите страницу.",
       "select_kmz": "Сначала выберите KMZ файл.",
       "kmz_load_fail": "Не удалось загрузить KMZ: {error}",
@@ -316,7 +317,9 @@
     "confirm": {
       "remove_pivot": "Вы уверены, что хотите удалить пивот \"{name}\" и связанные с ним области?",
       "remove_irripump": "Вы уверены, что хотите удалить Irripump \"{name}\"?",
-      "change_los_source": "ИСТОЧНИК уже {sourceName}. Изменить на {newName}? Диагностические линии будут удалены."
+      "change_los_source": "ИСТОЧНИК уже {sourceName}. Изменить на {newName}? Диагностические линии будут удалены.",
+      "reset_study": "Текущее исследование (пивоты, центральная станция и ретрансляторы) будет удалено. Продолжить?",
+      "logout_study": "Открытое исследование не сохраняется. Экспортируйте KMZ перед выходом. Всё равно выйти?"
     }
   },
   "entity_names": {

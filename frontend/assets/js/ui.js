@@ -706,6 +706,25 @@ window.__tplShortcutBound || (window.__tplShortcutBound = true, window.addEventL
   toggleTemplateOverrideShortcut();
 }));
 
+// Tem estudo na tela? (central, pivôs, irripumps ou repetidoras)
+function hasStudyContent() {
+  if (typeof AppState == "undefined" || !AppState) return false;
+  return Boolean(
+    AppState.antenaGlobal ||
+    (AppState.lastPivosDataDrawn || []).length ||
+    (AppState.lastBombasDataDrawn || []).length ||
+    (AppState.repetidoras || []).length
+  );
+}
+
+// O estudo não fica salvo: avisa antes de recarregar/fechar a aba.
+window.__unsavedGuardBound || (window.__unsavedGuardBound = true, window.addEventListener("beforeunload", (event) => {
+  if (!hasStudyContent()) return;
+  event.preventDefault();
+  event.returnValue = "";
+}));
+
+window.hasStudyContent = hasStudyContent;
 window.showCustomConfirm = showCustomConfirm;
 window.mostrarMensagem = mostrarMensagem;
 window.mostrarLoader = mostrarLoader;
@@ -721,4 +740,4 @@ window.removeDrawingTooltip = removeDrawingTooltip;
 window.ensureAppState = ensureAppState;
 window.showOverlay = showOverlay;
 window.hideOverlay = hideOverlay;
-window.toggleTemplateOverrideShortcut = toggleTemplateOverrideShortcut;
+window.toggleTemplateOverrideShortcut = toggleTemplateOverrideShortcut;

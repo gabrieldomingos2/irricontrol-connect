@@ -6,7 +6,7 @@
       "site_irricontrol": "Sitio Irricontrol",
       "site_bauer": "Sitio Bauer"
     },
-  "themes": {
+    "themes": {
       "system": "Sistema (automático)",
       "dark": "Oscuro",
       "graphite": "Grafito",
@@ -14,7 +14,7 @@
       "light": "Claro",
       "sand": "Arena",
       "field": "Sol fuerte (alto contraste)"
-  },
+    },
     "titles": {
       "main": "Irricontrol: Simulador de Señal",
       "data_panel": "Panel de Datos",
@@ -115,7 +115,8 @@
       "terms_and": "y la",
       "privacy_link": "Política de Privacidad",
       "secure_access": "Acceso Seguro",
-      "template_info": "Plantilla:"
+      "template_info": "Plantilla:",
+      "coverage_opacity": "Transparencia de la cobertura"
     },
     "languages": {
       "pt_br": "Portugués (BR)",
@@ -144,16 +145,16 @@
       "login": "Iniciar sesión",
       "login_loading": "Iniciando sesión...",
       "login_success": "Acceso concedido ✔"
-        },
-        "chart_labels": {
-            "terrain": "Terreno",
-            "line_of_sight": "Línea de Visión",
-            "elevation_m": "Elevación (m)",
-            "distance_m": "Distancia del Recorrido (m)",
-            "receiver_elevation_m": "Elevación del Receptor (m)",
-            "tower_elevation_m": "Elevación de la torre (m)"
-        }
     },
+    "chart_labels": {
+      "terrain": "Terreno",
+      "line_of_sight": "Línea de Visión",
+      "elevation_m": "Elevación (m)",
+      "distance_m": "Distancia del Recorrido (m)",
+      "receiver_elevation_m": "Elevación del Receptor (m)",
+      "tower_elevation_m": "Elevación de la torre (m)"
+    }
+  },
   "tooltips": {
     "out_of_signal": "Sin Señal",
     "in_signal": "Con Señal",
@@ -214,26 +215,26 @@
       "template_locked": "Plantilla Brazil V6 100dBm bloqueada nuevamente."
     },
     "errors": {
-        "session_expired": "Sesion expirada. Inicie sesion de nuevo.",
-        "auth_generic": "Error al autenticar.",
-        "login_fill_fields": "Complete usuario y contraseña.",
-        "invalid_password_status": "Error {status}: contraseña inválida.",
-        "login_token_missing": "Inicio de sesión fallido: falta el token.",
-        "login_fail_generic": "Error al autenticar.",
-        "unknown_error": "Error desconocido",
-        "server_communication": "Error de comunicación con el servidor",
-        "http_error_status": "Error {status}: {message}",
-        "request_timeout": "Tiempo de espera agotado.",
-        "start_session_fail": "No fue posible iniciar una nueva sesión: {error}",
-        "cloudrf_credentials_invalid": "Fallo en la simulación: credenciales de CloudRF ausentes o inválidas (verifique CLOUDRF_API_KEY en el backend).",
-        "unexpected_template_format": "Formato inesperado al cargar plantillas",
-        "template_fetch_fail": "Error al buscar plantillas: {error}",
-        "elevation_profile_fail": "Fallo en el diagnóstico de visibilidad: {error}",
-        "kmz_export_fail": "Error al exportar KMZ: {error}",
-        "pivot_generation_fail": "Error al crear pivote: {error}",
-        "network_optimization_fail": "Error al optimizar la red: {error}",
-        "bundle_export_fail": "Error al exportar el informe: {error}",
-        "missing_job_id": "La respuesta del servidor no incluyó un ID de trabajo.",
+      "session_expired": "Sesion expirada. Inicie sesion de nuevo.",
+      "auth_generic": "Error al autenticar.",
+      "login_fill_fields": "Complete usuario y contraseña.",
+      "invalid_password_status": "Error {status}: contraseña inválida.",
+      "login_token_missing": "Inicio de sesión fallido: falta el token.",
+      "login_fail_generic": "Error al autenticar.",
+      "unknown_error": "Error desconocido",
+      "server_communication": "Error de comunicación con el servidor",
+      "http_error_status": "Error {status}: {message}",
+      "request_timeout": "Tiempo de espera agotado.",
+      "start_session_fail": "No fue posible iniciar una nueva sesión: {error}",
+      "cloudrf_credentials_invalid": "Fallo en la simulación: credenciales de CloudRF ausentes o inválidas (verifique CLOUDRF_API_KEY en el backend).",
+      "unexpected_template_format": "Formato inesperado al cargar plantillas",
+      "template_fetch_fail": "Error al buscar plantillas: {error}",
+      "elevation_profile_fail": "Fallo en el diagnóstico de visibilidad: {error}",
+      "kmz_export_fail": "Error al exportar KMZ: {error}",
+      "pivot_generation_fail": "Error al crear pivote: {error}",
+      "network_optimization_fail": "Error al optimizar la red: {error}",
+      "bundle_export_fail": "Error al exportar el informe: {error}",
+      "missing_job_id": "La respuesta del servidor no incluyó un ID de trabajo.",
       "session_start_fail": "Fallo crítico al iniciar nueva sesión. Por favor, recargue la página.",
       "select_kmz": "Seleccione primero un archivo KMZ.",
       "kmz_load_fail": "Error al cargar KMZ: {error}",
@@ -316,7 +317,9 @@
     "confirm": {
       "remove_pivot": "¿Está seguro de que desea eliminar el pivote \"{name}\" y sus áreas asociadas?",
       "remove_irripump": "¿Está seguro de que desea eliminar el Irripump \"{name}\"?",
-      "change_los_source": "El ORIGEN ya es {sourceName}. ¿Cambiar a {newName}? Las líneas de diagnóstico se eliminarán."
+      "change_los_source": "El ORIGEN ya es {sourceName}. ¿Cambiar a {newName}? Las líneas de diagnóstico se eliminarán.",
+      "reset_study": "Esto borra el estudio actual (pivotes, central y repetidoras). ¿Continuar?",
+      "logout_study": "Tienes un estudio abierto que no se guarda. Exporta el KMZ antes de salir. ¿Salir de todos modos?"
     }
   },
   "entity_names": {

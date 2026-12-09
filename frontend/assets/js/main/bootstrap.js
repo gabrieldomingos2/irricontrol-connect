@@ -128,7 +128,14 @@ function setupMainActionListeners() {
   document.body.dataset.mainActionsBound = "1";
 
   document.getElementById("arquivo")?.addEventListener("change", handleKmzFileSelect);
-  document.getElementById("resetar-btn")?.addEventListener("click", () => handleResetClick(true));
+  document.getElementById("resetar-btn")?.addEventListener("click", async () => {
+    // Pede confirmação antes de apagar o estudo (só se tiver algo na tela)
+    if (typeof hasStudyContent == "function" && hasStudyContent()) {
+      const ok = await showCustomConfirm(t("messages.confirm.reset_study"));
+      if (!ok) return;
+    }
+    handleResetClick(true);
+  });
   document.getElementById("exportar-btn")?.addEventListener("click", handleExportClick);
   document.getElementById("exportar-pdf-btn")?.addEventListener("click", handleExportPdfReportClick);
   document.getElementById("confirmar-repetidora")?.addEventListener("click", handleConfirmRepetidoraClick);

@@ -6,7 +6,7 @@
       "site_irricontrol": "Irricontrol website",
       "site_bauer": "Bauer website"
     },
-  "themes": {
+    "themes": {
       "system": "System (automatic)",
       "dark": "Dark",
       "graphite": "Graphite",
@@ -14,7 +14,7 @@
       "light": "Light",
       "sand": "Sand",
       "field": "Bright sun (high contrast)"
-  },
+    },
     "titles": {
       "main": "Irricontrol: Signal Simulator",
       "data_panel": "Data Panel",
@@ -52,7 +52,6 @@
       "close": "Close",
       "screenshot_mode": "Fullscreen for screenshot",
       "screenshot_mode_off": "Exit fullscreen"
-
     },
     "labels": {
       "language": "Language",
@@ -116,7 +115,8 @@
       "terms_and": "and the",
       "privacy_link": "Privacy Policy",
       "secure_access": "Secure Access",
-      "template_info": "Template:"
+      "template_info": "Template:",
+      "coverage_opacity": "Coverage transparency"
     },
     "languages": {
       "pt_br": "Português (BR)",
@@ -145,16 +145,16 @@
       "login": "Sign in",
       "login_loading": "Signing in...",
       "login_success": "Access granted ✔"
-        },
-        "chart_labels": {
-            "terrain": "Terrain",
-            "line_of_sight": "Line of Sight",
-            "elevation_m": "Elevation (m)",
-            "distance_m": "Course Distance (m)",
-            "receiver_elevation_m": "Receiver Elevation (m)",
-            "tower_elevation_m": "Tower Elevation (m)"
-        }
     },
+    "chart_labels": {
+      "terrain": "Terrain",
+      "line_of_sight": "Line of Sight",
+      "elevation_m": "Elevation (m)",
+      "distance_m": "Course Distance (m)",
+      "receiver_elevation_m": "Receiver Elevation (m)",
+      "tower_elevation_m": "Tower Elevation (m)"
+    }
+  },
   "tooltips": {
     "out_of_signal": "Out of Signal",
     "in_signal": "In Signal",
@@ -215,26 +215,26 @@
       "template_locked": "Template Brazil V6 100dBm locked again."
     },
     "errors": {
-        "session_expired": "Session expired. Please log in again.",
-        "auth_generic": "Authentication error.",
-        "login_fill_fields": "Fill in username and password.",
-        "invalid_password_status": "Error {status}: invalid password.",
-        "login_token_missing": "Login failed: token missing.",
-        "login_fail_generic": "Authentication failed.",
-        "unknown_error": "Unknown error",
-        "server_communication": "Server communication error",
-        "http_error_status": "Error {status}: {message}",
-        "request_timeout": "Request timed out.",
-        "start_session_fail": "Could not start a new session: {error}",
-        "cloudrf_credentials_invalid": "Simulation failed: missing or invalid CloudRF credentials (check CLOUDRF_API_KEY on the backend).",
-        "unexpected_template_format": "Unexpected format while loading templates",
-        "template_fetch_fail": "Failed to fetch templates: {error}",
-        "elevation_profile_fail": "Line-of-sight diagnostic failed: {error}",
-        "kmz_export_fail": "Failed to export KMZ: {error}",
-        "pivot_generation_fail": "Failed to create pivot: {error}",
-        "network_optimization_fail": "Failed to optimize network: {error}",
-        "bundle_export_fail": "Failed to export report: {error}",
-        "missing_job_id": "The server response did not include a job ID.",
+      "session_expired": "Session expired. Please log in again.",
+      "auth_generic": "Authentication error.",
+      "login_fill_fields": "Fill in username and password.",
+      "invalid_password_status": "Error {status}: invalid password.",
+      "login_token_missing": "Login failed: token missing.",
+      "login_fail_generic": "Authentication failed.",
+      "unknown_error": "Unknown error",
+      "server_communication": "Server communication error",
+      "http_error_status": "Error {status}: {message}",
+      "request_timeout": "Request timed out.",
+      "start_session_fail": "Could not start a new session: {error}",
+      "cloudrf_credentials_invalid": "Simulation failed: missing or invalid CloudRF credentials (check CLOUDRF_API_KEY on the backend).",
+      "unexpected_template_format": "Unexpected format while loading templates",
+      "template_fetch_fail": "Failed to fetch templates: {error}",
+      "elevation_profile_fail": "Line-of-sight diagnostic failed: {error}",
+      "kmz_export_fail": "Failed to export KMZ: {error}",
+      "pivot_generation_fail": "Failed to create pivot: {error}",
+      "network_optimization_fail": "Failed to optimize network: {error}",
+      "bundle_export_fail": "Failed to export report: {error}",
+      "missing_job_id": "The server response did not include a job ID.",
       "session_start_fail": "Critical failure starting new session. Please reload the page.",
       "select_kmz": "Select a KMZ file first.",
       "kmz_load_fail": "Failed to load KMZ: {error}",
@@ -318,7 +318,9 @@
     "confirm": {
       "remove_pivot": "Are you sure you want to remove the pivot \"{name}\" and its associated areas?",
       "remove_irripump": "Are you sure you want to remove the Irripump \"{name}\"?",
-      "change_los_source": "SOURCE is already {sourceName}. Change to {newName}? Diagnostic lines will be removed."
+      "change_los_source": "SOURCE is already {sourceName}. Change to {newName}? Diagnostic lines will be removed.",
+      "reset_study": "This clears the current study (pivots, central and repeaters). Continue?",
+      "logout_study": "You have an open study that is not saved. Export the KMZ before leaving. Log out anyway?"
     }
   },
   "entity_names": {

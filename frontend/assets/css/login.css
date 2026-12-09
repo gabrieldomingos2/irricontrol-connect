@@ -571,3 +571,7 @@
     font-size: 20px;
   }
 }
+
+/* Termos / Privacidade quando têm URL (auth.js:setupLegalLinks) */
+.login-terms a.login-legal-link{color:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.login-terms a.login-legal-link:hover{opacity:.8}
