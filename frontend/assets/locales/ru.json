@@ -119,7 +119,6 @@
       "coverage_opacity": "Прозрачность покрытия",
       "coverage_section": "Покрытие",
       "radio_network_section": "Радиосеть",
-      "data_hint_simulate": "Нажмите на вышку на карте, чтобы выбрать центральную станцию и запустить моделирование.",
       "not_simulated": "Не смоделировано",
       "count_in_signal": "{count} с сигналом",
       "count_no_signal": "{count} без сигнала"

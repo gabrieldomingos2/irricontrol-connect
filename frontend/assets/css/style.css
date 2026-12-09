@@ -3377,15 +3377,6 @@ body.screenshot-mode .pt-menu {
 .cov-item:not(.has-out) .cov-no { color: rgba(255, 255, 255, 0.55); font-weight: 400; }
 .cov-item.is-idle .cov-ok { color: rgba(255, 255, 255, 0.4); }
 
-.data-hint {
-  margin: 10px 0 0;
-  padding: 8px 10px;
-  border-radius: 8px;
-  font-size: 0.75rem;
-  line-height: 1.35;
-  color: #93c5fd;
-  background: rgba(59, 130, 246, 0.12);
-}
 
 @media (min-width: 769px) {
   #overlay-panels-container .cov-head { font-size: 0.95rem; }

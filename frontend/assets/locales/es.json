@@ -119,7 +119,6 @@
       "coverage_opacity": "Transparencia de la cobertura",
       "coverage_section": "Cobertura",
       "radio_network_section": "Red de radio",
-      "data_hint_simulate": "Haz clic en una torre del mapa para elegir la central y simular.",
       "not_simulated": "No simulado",
       "count_in_signal": "{count} con señal",
       "count_no_signal": "{count} sin señal"

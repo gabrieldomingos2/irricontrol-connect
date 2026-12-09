@@ -119,7 +119,6 @@
       "coverage_opacity": "Transparenz der Abdeckung",
       "coverage_section": "Abdeckung",
       "radio_network_section": "Funknetz",
-      "data_hint_simulate": "Klicken Sie auf einen Turm auf der Karte, um die Zentrale zu wählen und zu simulieren.",
       "not_simulated": "Nicht simuliert",
       "count_in_signal": "{count} mit Signal",
       "count_no_signal": "{count} ohne Signal"

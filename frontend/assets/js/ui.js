@@ -307,10 +307,6 @@ function atualizarPainelDados() {
     typeof countRadioNetwork == "function" ? countRadioNetwork() : { centrais: 0, repetidoras: 0 };
   totalCentralEl && (totalCentralEl.textContent = totalCentral);
   totalRepetidorasEl && (totalRepetidorasEl.textContent = totalRepetidoras);
-
-  // Dica do próximo passo: tem pivô/irripump na tela mas ainda não simulou.
-  const hintEl = document.getElementById("data-hint");
-  hintEl && (hintEl.hidden = simulated || (pivos.length + bombas.length) === 0);
 }
 
 // Troca de idioma ou de template: refaz os textos do painel.

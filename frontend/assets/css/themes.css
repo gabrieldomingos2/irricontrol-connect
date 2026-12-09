@@ -781,7 +781,6 @@ html.theme-skin .cov-foot,
 html.theme-skin .cov-item:not(.has-out) .cov-no { color: var(--sk-muted) !important; }
 html.theme-skin .cov-item.has-out .cov-no { color: var(--sk-danger) !important; }
 html.theme-skin .cov-item.is-idle .cov-ok { color: var(--sk-faint) !important; }
-html.theme-skin .data-hint { background: var(--sk-accent-bg) !important; color: var(--sk-accent) !important; }
 html.theme-skin #sidebar-export .sidebar-report-btn:not(:disabled) { background: var(--sk-btn) !important; color: var(--sk-on-accent) !important; }
 html.theme-skin #sidebar-export .sidebar-report-btn:not(:disabled):hover { background: var(--sk-btn-hover) !important; }
 html.theme-skin #sidebar-export .sidebar-report-btn:disabled { background: var(--sk-subtle) !important; color: var(--sk-muted) !important; }
