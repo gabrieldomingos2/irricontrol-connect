@@ -381,6 +381,7 @@ const Autosave = (() => {
     el.classList.remove("is-saving", "is-saved", "is-error");
     el.classList.add(`is-${state}`, "is-on");
     el.querySelector(".as-text").textContent = text;
+    el.title = text; // passando o mouse mostra "Salvando…", "Salvo" ou "Não salvou"
     state === "saving" && (spinnerShownAt = Date.now());
     // "Salvo" e "Não salvou" somem sozinhos; "Salvando…" fica até terminar.
     state !== "saving" && (hideTimer = setTimeout(() => el.classList.remove("is-on"), HIDE_AFTER_MS));
