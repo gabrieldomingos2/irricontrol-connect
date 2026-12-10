@@ -53,7 +53,7 @@
   <!-- ===========================
       CSS DA APLICAÇÃO
       =========================== -->
-  <link rel="stylesheet" href="assets/css/style.css?v=48" />
+  <link rel="stylesheet" href="assets/css/style.css?v=49" />
   <link rel="stylesheet" href="assets/css/login.css?v=22" />
   <!-- Layout mobile/tablet (modo visualização) - só atua em telas <=768px -->
   <link rel="stylesheet" href="assets/css/mobile.css?v=52" />
@@ -619,8 +619,8 @@
       CONTROLES FLUTUANTES
       ========================================= -->
   <div id="opacity-control" class="absolute bottom-6 left-72 flex items-center gap-2 z-50">
-    <label for="range-opacidade" class="text-xs text-white/60" data-i18n="ui.labels.coverage_opacity">Transparência da cobertura</label>
-    <input id="range-opacidade" type="range" min="0" max="1" step="0.1" value="1" class="range-slider-custom w-24" aria-label="Opacidade do overlay" data-i18n="ui.titles.overlay_opacity" data-i18n-attr="aria-label" />
+    <!-- Sem legenda visível: o nome aparece passando o mouse (title) e no leitor de tela (aria-label). -->
+    <input id="range-opacidade" type="range" min="0" max="1" step="0.1" value="1" class="range-slider-custom w-24" title="Transparência da cobertura" aria-label="Transparência da cobertura" data-i18n="ui.labels.coverage_opacity" data-i18n-attr="title,aria-label" />
   </div>
 
   <div class="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-50">
@@ -797,7 +797,7 @@
   <!-- Módulos da aplicação (bundle único, gerado por npm run build:js -->
   <!-- a partir dos arquivos individuais em assets/js/ - ordem definida  -->
   <!-- em scripts/build-js.mjs) -->
-  <script src="dist/app.bundle.js?v=34" defer></script>
+  <script src="dist/app.bundle.js?v=38" defer></script>
 
   <!-- Drawer da sidebar no layout mobile (independente do bundle) -->
   <script src="assets/js/mobile.js?v=21" defer></script>

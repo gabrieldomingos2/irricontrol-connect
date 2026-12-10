@@ -3454,3 +3454,33 @@ body.screenshot-mode .pt-menu {
   font-weight: 600;
 }
 
+/* =====================================================================
+   SALVAMENTO AUTOMÁTICO (feature.autosave.js) — indicador no cantinho:
+   anel girando enquanto salva -> ✓ "Salvo" -> some. Erro (!) fica.
+   ===================================================================== */
+#autosave-status {
+  position:fixed;right:16px;bottom:14px;z-index:900;display:flex;align-items:center;gap:7px;
+  padding:4px 11px 4px 8px;border-radius:999px;font-size:11px;line-height:16px;font-weight:500;
+  color:rgba(255,255,255,.68);background:rgba(12,18,15,.6);border:1px solid rgba(255,255,255,.08);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;
+  opacity:0;transform:translateY(4px);transition:opacity .35s ease,transform .35s ease}
+
+#autosave-status.is-on{opacity:1;transform:none}
+
+#autosave-status .as-icon{position:relative;width:13px;height:13px;flex:none;border-radius:50%}
+
+#autosave-status.is-saving .as-icon{border:2px solid rgba(255,255,255,.15);border-top-color:#1fa957;animation:as-spin .9s linear infinite}
+
+#autosave-status.is-saved .as-icon{background:#1fa957}
+
+#autosave-status.is-saved .as-icon::after{content:"";position:absolute;left:4px;top:2px;width:3px;height:6px;
+  border:solid #fff;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+
+#autosave-status.is-error .as-icon{background:#eab308}
+
+#autosave-status.is-error .as-icon::after{content:"!";position:absolute;inset:0;font-size:10px;line-height:13px;
+  text-align:center;font-weight:800;color:#1a1a1a}
+
+@keyframes as-spin{to{transform:rotate(360deg)}}
+
+@media (prefers-reduced-motion:reduce){#autosave-status.is-saving .as-icon{animation-duration:2.5s}}

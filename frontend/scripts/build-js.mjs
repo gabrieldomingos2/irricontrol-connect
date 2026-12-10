@@ -40,6 +40,7 @@ const BUNDLES = [
       "assets/js/main/feature.repeaters.js",
       "assets/js/main/feature.project-tree.js",
       "assets/js/main/feature.undo.js",
+      "assets/js/main/feature.autosave.js",
     ],
   },
 ];

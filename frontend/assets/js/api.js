@@ -106,7 +106,9 @@ async function apiRequest(path, options = {}) {
       }
       const errorMessage = pickErrorMessage(errorBody, response.statusText || tOr("messages.errors.server_communication", "Erro de comunicação com o servidor"));
       response.status === 401 && handleUnauthorized();
-      throw new Error(tOr("messages.errors.http_error_status", "Erro {status}: {message}").replace("{status}", response.status).replace("{message}", errorMessage));
+      const httpError = new Error(tOr("messages.errors.http_error_status", "Erro {status}: {message}").replace("{status}", response.status).replace("{message}", errorMessage));
+      httpError.status = response.status; // usado pelo autosave (404 = servidor perdeu a sessão)
+      throw httpError;
     }
     if (response.status === 204) return null;
     if (expects === "blob") return response;
@@ -239,6 +241,19 @@ async function saveBlobToTarget(fileHandle, blob, filename) {
   link.remove();
 }
 
+// A janela "Salvar como" (showSaveFilePicker) já cria o arquivo VAZIO no PC
+// quando o usuário escolhe onde salvar. Se a exportação falhar depois, sobrava
+// um .kmz de 0 bytes que parecia "corrompido" ao importar de novo. Aqui
+// apagamos esse arquivo (Chrome/Edge 110+).
+async function discardEmptySaveTarget(fileHandle) {
+  if (!fileHandle || typeof fileHandle.remove != "function") return;
+  try {
+    await fileHandle.remove();
+  } catch (err) {
+    console.warn(`Não foi possível apagar o arquivo vazio "${fileHandle.name}":`, err);
+  }
+}
+
 async function exportKmz(payload, fileHandle) {
   try {
     const response = await apiRequest("/kmz/exportar", {
@@ -250,6 +265,7 @@ async function exportKmz(payload, fileHandle) {
     const blob = await response.blob();
     await saveBlobToTarget(fileHandle, blob, filename);
   } catch (err) {
+    await discardEmptySaveTarget(fileHandle);
     notify(tOr("messages.errors.kmz_export_fail", "Falha ao exportar KMZ: {error}").replace("{error}", err.message), "erro");
     throw err;
   }
@@ -277,6 +293,7 @@ async function exportPdfReport(payload, fileHandle) {
     const blob = await response.blob();
     await saveBlobToTarget(fileHandle, blob, filename);
   } catch (err) {
+    await discardEmptySaveTarget(fileHandle);
     notify(safeT("messages.errors.pdf_export_fail", { error: err.message }), "erro");
     throw err;
   }
@@ -294,6 +311,7 @@ async function exportBundle(payload, fileHandle) {
     const blob = await response.blob();
     await saveBlobToTarget(fileHandle, blob, filename);
   } catch (err) {
+    await discardEmptySaveTarget(fileHandle);
     notify(safeT("messages.errors.bundle_export_fail", { error: err.message }), "erro");
     throw err;
   }

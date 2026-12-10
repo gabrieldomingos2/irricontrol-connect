@@ -477,5 +477,27 @@
     "coverage_off_short": "desactivado",
     "auto_name": "Usar nombre automático",
     "drag_hint": "Arrastre para reordenar (o Alt + ↑/↓)"
+  },
+  "autosave": {
+    "untitled": "Estudio sin nombre",
+    "restore_title": "¿Continuar donde lo dejaste?",
+    "restore": "Restaurar",
+    "start_new": "Empezar nuevo",
+    "not_now": "Ahora no",
+    "server_lost_title": "Sesión perdida en el servidor",
+    "server_lost_message": "El servidor perdió los archivos de esta sesión (probablemente se reinició). Por eso las coberturas pueden aparecer con error o \"sin señal\". ¿Restaurar el último guardado ({time})?",
+    "server_lost_no_save": "El servidor perdió los archivos de esta sesión y no hay guardado en el navegador. Vuelve a ejecutar las simulaciones.",
+    "restore_fail": "No se pudo restaurar el estudio: {error}",
+    "status_saving": "Guardando…",
+    "status_saved": "Guardado",
+    "status_error": "No se guardó",
+    "continue": "Continuar",
+    "pivots_one": "{count} pivote",
+    "pivots_other": "{count} pivotes",
+    "antennas_one": "{count} antena",
+    "antennas_other": "{count} antenas",
+    "saved_today": "guardado hoy a las {time}",
+    "saved_yesterday": "guardado ayer a las {time}",
+    "saved_on": "guardado el {date} a las {time}"
   }
 }

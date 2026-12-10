@@ -478,5 +478,27 @@
     "coverage_off_short": "off",
     "auto_name": "Use automatic name",
     "drag_hint": "Drag to reorder (or Alt + ↑/↓)"
+  },
+  "autosave": {
+    "untitled": "Untitled study",
+    "restore_title": "Pick up where you left off?",
+    "restore": "Restore",
+    "start_new": "Start new",
+    "not_now": "Not now",
+    "server_lost_title": "Session lost on the server",
+    "server_lost_message": "The server lost this session's files (it probably restarted). That is why coverages may show errors or \"no signal\". Restore the last save ({time})?",
+    "server_lost_no_save": "The server lost this session's files and there is no save in this browser. Run the simulations again.",
+    "restore_fail": "Could not restore the study: {error}",
+    "status_saving": "Saving…",
+    "status_saved": "Saved",
+    "status_error": "Not saved",
+    "continue": "Continue",
+    "pivots_one": "{count} pivot",
+    "pivots_other": "{count} pivots",
+    "antennas_one": "{count} antenna",
+    "antennas_other": "{count} antennas",
+    "saved_today": "saved today at {time}",
+    "saved_yesterday": "saved yesterday at {time}",
+    "saved_on": "saved on {date} at {time}"
   }
 }

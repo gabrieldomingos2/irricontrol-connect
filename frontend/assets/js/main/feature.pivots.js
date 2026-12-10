@@ -396,6 +396,8 @@ async function reavaliarPivosViaAPI() {
     if (Array.isArray(result.missing_overlays) && result.missing_overlays.length > 0) {
       console.warn("Reavaliação ignorada: imagens ausentes no servidor:", result.missing_overlays);
       mostrarMensagem(t("messages.errors.coverage_images_missing"), "erro");
+      // Servidor perdeu os arquivos (reiniciou): oferece o último save do navegador.
+      typeof Autosave != "undefined" && Autosave.onServerLost();
       return;
     }
 

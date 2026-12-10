@@ -477,5 +477,27 @@
     "coverage_off_short": "aus",
     "auto_name": "Automatischen Namen verwenden",
     "drag_hint": "Zum Sortieren ziehen (oder Alt + ↑/↓)"
+  },
+  "autosave": {
+    "untitled": "Unbenannte Studie",
+    "restore_title": "Dort weitermachen, wo Sie aufgehört haben?",
+    "restore": "Wiederherstellen",
+    "start_new": "Neu beginnen",
+    "not_now": "Nicht jetzt",
+    "server_lost_title": "Sitzung auf dem Server verloren",
+    "server_lost_message": "Der Server hat die Dateien dieser Sitzung verloren (wahrscheinlich Neustart). Deshalb können Abdeckungen Fehler oder \"kein Signal\" zeigen. Letzte Speicherung ({time}) wiederherstellen?",
+    "server_lost_no_save": "Der Server hat die Dateien dieser Sitzung verloren und im Browser gibt es keine Speicherung. Bitte Simulationen erneut ausführen.",
+    "restore_fail": "Studie konnte nicht wiederhergestellt werden: {error}",
+    "status_saving": "Speichern…",
+    "status_saved": "Gespeichert",
+    "status_error": "Nicht gespeichert",
+    "continue": "Weiter",
+    "pivots_one": "{count} Pivot",
+    "pivots_other": "{count} Pivots",
+    "antennas_one": "{count} Antenne",
+    "antennas_other": "{count} Antennen",
+    "saved_today": "heute um {time} gespeichert",
+    "saved_yesterday": "gestern um {time} gespeichert",
+    "saved_on": "am {date} um {time} gespeichert"
   }
 }

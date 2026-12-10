@@ -1,7 +1,7 @@
 // Bundle único (gerado por npm run build:js) com core.state.js, core.modes.js,
 // feature.los.js, feature.pivots.js, feature.repeaters.js, feature.project-tree.js e feature.undo.js, nessa ordem -
 // so carregado apos o login para nao pesar a tela inicial de quem nao logou.
-const MAIN_MODULE_SCRIPTS = ["dist/main-modules.bundle.js?v=38"];
+const MAIN_MODULE_SCRIPTS = ["dist/main-modules.bundle.js?v=43"];
 
 function loadMainScript(src) {
   return new Promise((resolve, reject) => {
@@ -65,6 +65,9 @@ async function initAppOnce() {
   document.addEventListener("i18n:applied", () => {
     updateActionButtonsI18n();
   });
+  // Salvamento automático no navegador + pergunta "restaurar último estudo?".
+  // Sem await: a pergunta não pode travar o resto da inicialização.
+  typeof Autosave != "undefined" && Autosave.init().catch((err) => console.warn("[autosave] init:", err));
 }
 
 function updatePdfButtonState(enabled) {
@@ -403,6 +406,8 @@ async function handleExportPdfReportClick() {
   } catch (err) {
     console.error("Erro no processo de exportação do relatório:", err);
     mostrarMensagem(t("messages.errors.pdf_export_fail", { error: err.message }), "erro");
+    // 404 = o servidor perdeu os arquivos da sessão (reiniciou): oferece o último save.
+    err?.status === 404 && typeof Autosave != "undefined" && Autosave.onServerLost();
   } finally {
     mostrarLoader(false);
   }
@@ -564,6 +569,8 @@ async function handleExportClick() {
   } catch (err) {
     console.error("Erro no processo de exportação KMZ:", err);
     mostrarMensagem(t("messages.errors.generic_error", { error: err.message }), "erro");
+    // 404 = o servidor perdeu os arquivos da sessão (reiniciou): oferece o último save.
+    err?.status === 404 && typeof Autosave != "undefined" && Autosave.onServerLost();
   } finally {
     mostrarLoader(false);
   }
